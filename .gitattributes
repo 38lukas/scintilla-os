@@ -1,0 +1,2 @@
+# Linux runs these files; CRLF line endings would break them.
+* text=auto eol=lf
