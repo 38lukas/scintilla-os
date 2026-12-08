@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1600" viewBox="0 0 2560 1600">
   <!-- Scintilla OS Hintergrund: Fast-Schwarz mit weichem Claude-Orange-Leuchten.
-       Farben wie in steps/05-theme.sh (BASE #121110, ORANGE #D97757, ORANGE_BRIGHT #E58A6C).
+       Farben wie in steps/06-theme.sh (BASE #121110, ORANGE #D97757, ORANGE_BRIGHT #E58A6C).
        Das Leuchten gibt dem Glas-Effekt (Blur My Shell) etwas, das er verwischen kann. -->
   <defs>
     <!-- Großes, warmes Leuchten unten rechts -->

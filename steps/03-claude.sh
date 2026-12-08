@@ -22,14 +22,14 @@ readonly CODE_LIST=/etc/apt/sources.list.d/claude-code.list
 install_claude_desktop() {
   # Schon installiert: Schritt überspringen.
   if is_installed claude-desktop; then
-    log "Claude desktop app already installed"
+    installed claude-desktop
     return
   fi
   log "Adding Anthropic's apt repository for the Claude desktop app"
   add_anthropic_repo "$CLAUDE_KEY_URL" "$CLAUDE_KEYRING" "$CLAUDE_LIST" \
     "https://downloads.claude.ai/claude-desktop/apt/stable stable main"
 
-  log "Installing the Claude desktop app"
+  installing claude-desktop
   sudo apt-get update
   sudo apt-get install -y claude-desktop
 }
@@ -40,14 +40,14 @@ install_claude_desktop() {
 # Über apt statt über den Installer von claude.ai: Updates kommen dann mit `apt upgrade`.
 install_claude_code() {
   if is_installed claude-code; then
-    log "Claude Code already installed"
+    installed claude-code
     return
   fi
   log "Adding Anthropic's apt repository for Claude Code"
   add_anthropic_repo "$CODE_KEY_URL" "$CODE_KEYRING" "$CODE_LIST" \
     "https://downloads.claude.ai/claude-code/apt/stable stable main"
 
-  log "Installing Claude Code"
+  installing claude-code
   sudo apt-get update
   sudo apt-get install -y claude-code
 }

@@ -3,7 +3,7 @@
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, gaming, theme
+#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, gaming, apps, theme
 #         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
@@ -16,7 +16,11 @@ set -euo pipefail
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-readonly AREAS=(base debloat claude gaming theme)
+readonly AREAS=(base debloat claude gaming apps theme)
+# Überschriften der Bereiche in der Ausgabe.
+declare -rA AREA_TITLES=(
+  [base]="Base packages" [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme
+)
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
 
@@ -32,8 +36,10 @@ SELECTED_AREAS=()
 . "$SCRIPT_DIR/steps/03-claude.sh"
 # shellcheck source=steps/04-gaming.sh
 . "$SCRIPT_DIR/steps/04-gaming.sh"
-# shellcheck source=steps/05-theme.sh
-. "$SCRIPT_DIR/steps/05-theme.sh"
+# shellcheck source=steps/05-apps.sh
+. "$SCRIPT_DIR/steps/05-apps.sh"
+# shellcheck source=steps/06-theme.sh
+. "$SCRIPT_DIR/steps/06-theme.sh"
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -63,8 +69,10 @@ run_area() {
       enable_i386
       install_nvidia_driver
       install_steam
+      install_prime_run
       install_gaming_snaps
       ;;
+    apps) install_app_snaps ;;
     theme) apply_theme ;;
   esac
 }
@@ -75,7 +83,9 @@ main() {
   local area
   # Nur den Look zurücksetzen und beenden.
   if [[ "${1:-}" == reset-theme ]]; then
+    section System
     check_system
+    section "Reset theme"
     reset_theme
     return
   fi
@@ -90,14 +100,17 @@ main() {
   done
 
   # Das System wird immer geprüft. Danach laufen die gewählten Bereiche in fester Reihenfolge.
+  section System
   check_system
   for area in "${AREAS[@]}"; do
     if selected "$area"; then
+      section "${AREA_TITLES[$area]}"
       run_area "$area"
     fi
   done
 
   # Schlussmeldungen nur für die Bereiche, die gelaufen sind.
+  section Done
   local msg=Done.
   if selected theme; then
     msg+=" Close and reopen the terminal and apps to see the new look."
@@ -111,6 +124,7 @@ main() {
   fi
   if selected gaming; then
     log "Then start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
+    log "Tip: set a game's Steam launch options to 'prime-run gamemoderun mangohud %command%' for Nvidia GPU, GameMode and FPS overlay."
   fi
 }
 

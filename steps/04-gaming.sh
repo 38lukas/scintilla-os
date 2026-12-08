@@ -6,8 +6,13 @@
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
-# Gaming-Pakete: Steam (aus multiverse), 32-Bit-Vulkan für ältere Spiele unter Proton, gamemode.
-readonly GAMING_PACKAGES=(steam-installer mesa-vulkan-drivers:i386 gamemode)
+# Gaming-Pakete: Steam (aus multiverse), 32-Bit-Vulkan für ältere Spiele unter Proton, gamemode,
+# MangoHud (Einblendung von FPS, Temperaturen, GPU-Last im Spiel) und GOverlay (Oberfläche dafür).
+readonly GAMING_PACKAGES=(steam-installer mesa-vulkan-drivers:i386 gamemode mangohud goverlay)
+# Befehl, der ein Programm auf der Nvidia-Karte startet (siehe install_prime_run).
+# Rückgängig: sudo rm /usr/local/bin/prime-run
+readonly PRIME_RUN=/usr/local/bin/prime-run
+readonly PRIME_RUN_MARKER='# managed by scintilla-os'
 # Gaming-Snaps: Discord gibt es nicht in Ubuntus Paketquellen. Der Snap aktualisiert sich selbst.
 # Rückgängig: sudo snap remove discord
 readonly GAMING_SNAPS=(discord)
@@ -20,10 +25,10 @@ NVIDIA_DRIVER_NEW=false
 # Architektur i386 zusätzlich kennen. Die Paketlisten lädt der nächste apt-get update.
 enable_i386() {
   if dpkg --print-foreign-architectures | grep -qx i386; then
-    log "32-bit architecture (i386) already enabled"
+    installed "32-bit architecture (i386)"
     return
   fi
-  log "Enabling 32-bit architecture (i386)"
+  installing "32-bit architecture (i386)"
   sudo dpkg --add-architecture i386
 }
 
@@ -47,10 +52,10 @@ install_nvidia_driver() {
   local ver
   ver=$(nvidia_driver_version)
   if [[ -n "$ver" ]]; then
-    log "Nvidia driver $ver already installed"
+    installed "Nvidia driver $ver"
   else
     # ubuntu-drivers wählt den passenden Treiber für die Grafikkarte selbst aus.
-    log "Installing the recommended Nvidia driver"
+    installing "Nvidia driver (recommended by ubuntu-drivers)"
     sudo apt-get update
     is_installed ubuntu-drivers-common || sudo apt-get install -y ubuntu-drivers-common
     sudo ubuntu-drivers install
@@ -62,9 +67,9 @@ install_nvidia_driver() {
   # 32-Bit-Teil des Treibers für Steam und ältere Spiele. Läuft auch bei vorhandenem
   # Treiber, damit er bei einem erneuten Lauf nachinstalliert wird.
   if is_installed "libnvidia-gl-$ver:i386"; then
-    log "32-bit Nvidia libraries already installed"
+    installed "32-bit Nvidia libraries"
   else
-    log "Installing 32-bit Nvidia libraries: libnvidia-gl-$ver:i386"
+    installing "32-bit Nvidia libraries"
     sudo apt-get update
     sudo apt-get install -y "libnvidia-gl-$ver:i386"
   fi
@@ -79,16 +84,55 @@ install_steam() {
 
   local pkg missing=()
   for pkg in "${GAMING_PACKAGES[@]}"; do
-    is_installed "$pkg" || missing+=("$pkg")
+    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
   done
   if ((${#missing[@]} == 0)); then
-    log "Gaming packages already installed: ${GAMING_PACKAGES[*]}"
     return
   fi
   # Die Steam-Lizenz fragt apt im Terminal ab; das Skript nimmt sie nicht automatisch an.
-  log "Installing gaming packages: ${missing[*]}"
+  installing "${missing[@]}"
   sudo apt-get update
   sudo apt-get install -y "${missing[@]}"
+}
+
+# Inhalt von prime-run. Bei Hybridgrafik ("on-demand") läuft sonst alles auf der Intel-Grafik,
+# bis ein Programm die Nvidia-Karte ausdrücklich anfordert. Diese Variablen sind die Anforderung
+# (PRIME Render Offload): für OpenGL (GLX) und Vulkan.
+prime_run_script() {
+  cat <<EOF
+#!/bin/sh
+$PRIME_RUN_MARKER
+# Startet ein Programm auf der Nvidia-Grafikkarte. Beispiel in Steam: prime-run gamemoderun %command%
+export __NV_PRIME_RENDER_OFFLOAD=1
+export __GLX_VENDOR_LIBRARY_NAME=nvidia
+export __VK_LAYER_NV_optimus=NVIDIA_only
+exec "\$@"
+EOF
+}
+
+# Legt den Befehl prime-run an. Eine fremde Datei gleichen Namens wird nicht überschrieben.
+install_prime_run() {
+  if [[ $(lspci 2>/dev/null) != *NVIDIA* ]]; then
+    log "No Nvidia GPU found, skipping prime-run"
+    return
+  fi
+  if [[ -f "$PRIME_RUN" ]]; then
+    if [[ "$(cat "$PRIME_RUN")" == "$(prime_run_script)" ]]; then
+      installed prime-run
+      return
+    fi
+    if ! grep -qxF "$PRIME_RUN_MARKER" "$PRIME_RUN"; then
+      log "Keeping existing $PRIME_RUN: it was not created by Scintilla OS"
+      return
+    fi
+  fi
+  # Erst in eine temporäre Datei schreiben, dann mit den richtigen Rechten ins System kopieren.
+  local tmp
+  tmp=$(mktemp)
+  prime_run_script >"$tmp"
+  installing prime-run
+  sudo install -m 755 "$tmp" "$PRIME_RUN"
+  rm -f "$tmp"
 }
 
 # Installiert die Gaming-Snaps, die noch fehlen.
@@ -96,10 +140,10 @@ install_gaming_snaps() {
   local snap
   for snap in "${GAMING_SNAPS[@]}"; do
     if snap list "$snap" &>/dev/null; then
-      log "Snap already installed: $snap"
+      installed "$snap" snap
       continue
     fi
-    log "Installing snap: $snap"
+    installing "$snap"
     sudo snap install "$snap"
   done
 }

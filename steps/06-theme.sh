@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 7: Theme anwenden (Bereich "theme").
+# Scintilla OS, Schritt 8: Theme anwenden (Bereich "theme").
 # Look: warmes Fast-Schwarz mit Claude-Orange. Palette unten anpassen und `bash install.sh theme` erneut starten.
 # Desktop, Dock und Terminal ändern sich sofort, GTK4-Apps (Dateien, Einstellungen) nach dem Neuöffnen,
 # neue Erweiterungen (Taskleiste, Glas-Effekt) nach dem Ab- und wieder Anmelden. `bash install.sh reset-theme` stellt Ubuntus Standard wieder her.
@@ -9,9 +9,9 @@
 
 # ── Pakete ───────────────────────────────────────────────────────────────────
 
-# Pakete für den Look: Papirus-Icons (Variante siehe ICON_THEME).
-# Rückgängig: sudo apt remove papirus-icon-theme
-readonly THEME_PACKAGES=(papirus-icon-theme)
+# Pakete für den Look: Papirus-Icons (Variante siehe ICON_THEME) und die Schriften (siehe UI_FONT, MONO_FONT).
+# Rückgängig: sudo apt remove papirus-icon-theme fonts-nunito fonts-jetbrains-mono
+readonly THEME_PACKAGES=(papirus-icon-theme fonts-nunito fonts-jetbrains-mono)
 
 # ── Palette ──────────────────────────────────────────────────────────────────
 # Dieselben Farben wie die Claude-Orange-Themes für VS Code und Windows Terminal.
@@ -43,6 +43,10 @@ readonly DOCK_FULL_WIDTH=false # true: Leiste über die ganze Kante; false: schw
 
 # Icon-Theme aus dem Paket papirus-icon-theme (installiert install.sh, Bereich "theme").
 readonly ICON_THEME=Papirus-Dark
+# Schriften: Nunito (rund und weich) für Oberfläche und Dokumente, JetBrains Mono für Terminal und Code.
+# Form: "Name Größe", so wie GNOME sie speichert.
+readonly UI_FONT='Nunito 11'
+readonly MONO_FONT='JetBrains Mono 11'
 # Hintergrundbild aus dem Repo; wird nach WALLPAPER_FILE kopiert, damit es auch ohne Repo-Ordner bleibt.
 readonly WALLPAPER_SRC="$SCRIPT_DIR/assets/wallpaper.svg"
 readonly WALLPAPER_FILE="$HOME/.local/share/backgrounds/scintilla.svg"
@@ -80,6 +84,8 @@ readonly PROMPT_END='# <<< scintilla-os theme.sh prompt <<<'
 
 # Wahr, wenn es das gsettings-Schema auf diesem System gibt.
 has_schema() { gsettings list-schemas | grep -qx "$1"; }
+# Wahr, wenn die Schriftfamilie installiert ist (fc-list kennt alle Schriften des Systems).
+font_exists() { fc-list : family | tr ',' '\n' | grep -qxF "$1"; }
 # Wahr, wenn die gtk.css von diesem Skript stammt.
 css_is_ours() { [[ -f "$GTK4_CSS" && "$(head -n 1 "$GTK4_CSS")" == "$CSS_MARKER" ]]; }
 
@@ -138,7 +144,7 @@ list_write() {
 reset_theme() {
   # Jede geänderte Einstellung zurück auf Ubuntus Standardwert.
   local key
-  for key in color-scheme accent-color gtk-theme icon-theme clock-show-weekday show-battery-percentage; do gsettings reset "$IFACE" "$key"; done
+  for key in color-scheme accent-color gtk-theme icon-theme font-name document-font-name monospace-font-name clock-show-weekday show-battery-percentage; do gsettings reset "$IFACE" "$key"; done
   for key in picture-uri picture-uri-dark picture-options color-shading-type primary-color; do gsettings reset "$DESKTOP_BG" "$key"; done
   rm -f "$WALLPAPER_FILE"
   if has_schema "$DOCK"; then
@@ -167,24 +173,23 @@ reset_theme() {
   log "Theme reset to Ubuntu defaults. Reopen apps and terminals to see it."
 }
 
-# ── Schritt 7.0: Pakete installieren ─────────────────────────────────────────
+# ── Schritt 8.0: Pakete installieren ─────────────────────────────────────────
 
 # Installiert die fehlenden Theme-Pakete über apt.
 install_theme_packages() {
   local pkg missing=()
   for pkg in "${THEME_PACKAGES[@]}"; do
-    is_installed "$pkg" || missing+=("$pkg")
+    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
   done
   if ((${#missing[@]} == 0)); then
-    log "Theme packages already installed: ${THEME_PACKAGES[*]}"
     return
   fi
-  log "Installing theme packages: ${missing[*]}"
+  installing "${missing[@]}"
   sudo apt-get update
   sudo apt-get install -y "${missing[@]}"
 }
 
-# ── Schritt 7.1: Farben für Desktop und Dock ─────────────────────────────────
+# ── Schritt 8.1: Farben für Desktop und Dock ─────────────────────────────────
 
 apply_settings() {
   # Dunkles Design und oranger Akzent.
@@ -199,6 +204,19 @@ apply_settings() {
     gsettings set "$IFACE" icon-theme "$ICON_THEME"
   else
     log "Icon theme $ICON_THEME not installed, run 'bash install.sh theme' first"
+  fi
+  # Schriften nur setzen, wenn sie installiert sind; sonst würde GNOME auf eine Ersatzschrift ausweichen.
+  # Das Terminal (Ptyxis) nimmt standardmäßig die Monospace-Schrift des Systems.
+  if font_exists "${UI_FONT% *}"; then
+    gsettings set "$IFACE" font-name "$UI_FONT"
+    gsettings set "$IFACE" document-font-name "$UI_FONT"
+  else
+    log "Font ${UI_FONT% *} not installed, keeping the current UI font"
+  fi
+  if font_exists "${MONO_FONT% *}"; then
+    gsettings set "$IFACE" monospace-font-name "$MONO_FONT"
+  else
+    log "Font ${MONO_FONT% *} not installed, keeping the current monospace font"
   fi
   # Hintergrundbild: Fast-Schwarz mit orangem Leuchten. Die Grundfarbe bleibt als Rückfall,
   # falls das Bild fehlt. GNOME nimmt im dunklen Modus picture-uri-dark, daher beide setzen.
@@ -218,7 +236,7 @@ apply_settings() {
   fi
 }
 
-# ── Schritt 7.2: Layout von Leiste, Dock und Desktop ─────────────────────────
+# ── Schritt 8.2: Layout von Leiste, Dock und Desktop ─────────────────────────
 
 apply_layout() {
   # Wochentag und Akkustand in der oberen Leiste zeigen.
@@ -240,7 +258,7 @@ apply_layout() {
   fi
 }
 
-# ── Schritt 7.3: Farben für GTK4-Apps ────────────────────────────────────────
+# ── Schritt 8.3: Farben für GTK4-Apps ────────────────────────────────────────
 
 write_gtk4_css() {
   mkdir -p "${GTK4_CSS%/*}"
@@ -287,7 +305,7 @@ $CSS_MARKER
 EOF
 }
 
-# ── Schritt 7.4: Terminal-Palette ────────────────────────────────────────────
+# ── Schritt 8.4: Terminal-Palette ────────────────────────────────────────────
 
 # Die 16 Terminalfarben. ANSI-Farben behalten ihre übliche Bedeutung
 # (Rot = Fehler, Grün = hinzugefügt); Orange markiert sudo-Sitzungen.
@@ -336,7 +354,7 @@ apply_terminal_palette() {
   gsettings set "$profile" palette scintilla
 }
 
-# ── Schritt 7.5: Prompt ──────────────────────────────────────────────────────
+# ── Schritt 8.5: Prompt ──────────────────────────────────────────────────────
 
 # Wandelt eine Hex-Farbe in RGB-Zahlen um: '#D97757' -> '217;119;87'
 rgb() { printf '%d;%d;%d' "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; }
@@ -353,7 +371,7 @@ apply_prompt() {
   printf '%s\n%s\n%s\n' "$PROMPT_BEGIN" "$line" "$PROMPT_END" >>"$BASHRC"
 }
 
-# ── Schritt 7.6: Erweiterungen ───────────────────────────────────────────────
+# ── Schritt 8.6: Erweiterungen ───────────────────────────────────────────────
 
 # Lädt eine Erweiterung von extensions.gnome.org und installiert sie für diesen Benutzer (ohne sudo).
 # Die Seite liefert die Version, die zur installierten GNOME-Version passt (z. B. 50).
@@ -361,7 +379,8 @@ install_extension() {
   local uuid=$1 shell_version zip
   shell_version=$(gnome-shell --version | awk '{print int($3)}')
   zip=$(mktemp --suffix=.zip)
-  log "Downloading $uuid for GNOME $shell_version"
+  installing "$uuid"
+  log "Downloading from extensions.gnome.org for GNOME $shell_version"
   curl -fsSL -o "$zip" \
     "https://extensions.gnome.org/download-extension/$uuid.shell-extension.zip?shell_version=$shell_version"
   gnome-extensions install --force "$zip"
@@ -374,7 +393,7 @@ apply_extensions() {
   local ext
   for ext in "${EXTENSIONS[@]}"; do
     if [[ -d "$USER_EXT_DIR/$ext" ]]; then
-      log "Extension already installed: $ext"
+      installed "$ext" extension
       continue
     fi
     command -v curl >/dev/null || { log "Extensions skipped: curl is missing, run 'bash install.sh base' first"; return; }

@@ -9,12 +9,74 @@
 # Erwarteter Fingerabdruck des Signaturschlüssels von Anthropic (für Desktop-App und Claude Code gleich).
 readonly CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 
+# Farben für die Konsole, dieselben wie im Theme (Orange, Grün, Rot aus steps/06-theme.sh).
+# Nur im Terminal: Wird die Ausgabe in eine Datei umgeleitet, bleiben die Steuerzeichen weg.
+if [[ -t 1 ]]; then
+  readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
+  readonly C_YELLOW=$'\033[1;38;2;232;184;109m' C_RED=$'\033[1;38;2;224;108;117m'
+  readonly C_DIM=$'\033[38;2;107;101;96m' C_RESET=$'\033[0m'
+else
+  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_RESET=''
+fi
+
+# Lesbare Namen für Pakete, Snaps und Erweiterungen in der Ausgabe.
+# Fehlt ein Eintrag, erscheint der technische Name.
+declare -rA DISPLAY_NAMES=(
+  [curl]=curl [git]=Git [gnupg]=GnuPG
+  [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
+  [steam-installer]=Steam [mesa-vulkan-drivers:i386]="32-bit Vulkan drivers"
+  [gamemode]=GameMode [mangohud]=MangoHud [goverlay]=GOverlay [discord]=Discord
+  [code]="Visual Studio Code" [papirus-icon-theme]="Papirus icons"
+  [fonts-nunito]="Nunito font" [fonts-jetbrains-mono]="JetBrains Mono font"
+  [simple-taskbar@sultech]="Simple Taskbar" [blur-my-shell@aunetx]="Blur My Shell"
+)
+
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
-# Statusmeldung in Magenta.
-log() { printf '\033[1;35m[scin]\033[0m %s\n' "$*"; }
-# Fehlermeldung in Rot, danach Abbruch.
-die() { printf '\033[1;31m[scin] error:\033[0m %s\n' "$*" >&2; exit 1; }
+# Gibt den lesbaren Namen aus, z. B. steam-installer -> Steam.
+name_of() { printf '%s' "${DISPLAY_NAMES[$1]:-$1}"; }
+
+# Gemeinsamer Anfang jeder Zeile: [Scintilla] in Orange.
+prefix() { printf '%s[Scintilla]%s ' "$C_ORANGE" "$C_RESET"; }
+
+# Statusmeldung: [Scintilla] Text
+log() { prefix; printf '%s\n' "$*"; }
+
+# Überschrift für einen Bereich, mit Leerzeile davor: [Scintilla] ━━ Gaming ━━━━━━
+# Die Linie wird so lang, dass alle Überschriften gleich breit sind.
+section() {
+  local line
+  printf -v line '%*s' $((40 - ${#1})) ''
+  printf '\n'; prefix
+  printf '%s━━ %s %s%s\n' "$C_ORANGE" "$1" "${line// /━}" "$C_RESET"
+}
+
+# Etwas ist schon da (grün). Argumente: technischer Name, optional Art (snap, extension).
+# Ausgabe z. B.: [Installed]  Steam (steam-installer)  oder  [Installed]  Discord (snap)
+installed() {
+  local id=$1 kind=${2:-} name detail=''
+  name=$(name_of "$id")
+  # Den technischen Namen nur zeigen, wenn er sich vom lesbaren unterscheidet (Groß-/Kleinschreibung egal).
+  [[ "${name,,}" == "${id,,}" ]] || detail=$id
+  [[ -z "$kind" ]] || detail="$kind${detail:+: $detail}"
+  prefix
+  printf '%s[Installed]%s  %s' "$C_GREEN" "$C_RESET" "$name"
+  [[ -z "$detail" ]] || printf ' %s(%s)%s' "$C_DIM" "$detail" "$C_RESET"
+  printf '\n'
+}
+
+# Etwas wird gerade installiert (gelb). Argumente: ein oder mehrere technische Namen.
+# Ausgabe z. B.: [Installing] MangoHud, GOverlay
+installing() {
+  local id names=()
+  for id in "$@"; do names+=("$(name_of "$id")"); done
+  prefix
+  printf '%s[Installing]%s ' "$C_YELLOW" "$C_RESET"
+  (IFS=','; printf '%s\n' "${names[*]}" | sed 's/,/, /g')
+}
+
+# Fehlermeldung: [Scintilla] [Error] Text (rot), danach Abbruch.
+die() { prefix >&2; printf '%s[Error]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
 # Wahr, wenn das Paket vollständig installiert ist.
 is_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
 
