@@ -1,0 +1,117 @@
+# Scintilla OS, Schritt 3: Entschlacken (Bereich "debloat").
+# Wird von install.sh eingebunden (source) und nicht direkt gestartet.
+
+# Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
+[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh" >&2; exit 1; }
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+# Pakete, die Scintilla OS entfernt. Rückgängig: sudo apt install <paket>
+readonly BLOAT_PACKAGES=(
+  ubuntu-report ubuntu-insights apport apport-gtk whoopsie kdump-tools # Telemetrie und Fehlerberichte
+  ubuntu-pro-client                                    # Werbung für Ubuntu Pro
+  yelp gnome-clocks gnome-characters gnome-font-viewer # kleine Apps
+  ubuntu-docs gnome-user-docs-de sysprof               # Handbücher, Entwickler-Profiler
+  cloud-init sysstat                                   # Dienste ohne Nutzen auf dem Desktop
+  rygel                                                # Medienfreigabe im Netzwerk (DLNA)
+  # Eingabemethoden für Chinesisch, die der Installer mitbringt
+  ibus-table ibus-table-cangjie-big ibus-table-cangjie3 ibus-table-cangjie5
+  libchewing3 libchewing3-data libpinyin15 libpinyin-data
+  libm17n-0 m17n-db libotf1 libmarisa1 libopencc1.1 libopencc-data
+  # Software für virtuelle Maschinen (QEMU)
+  ubuntu-virt ubuntu-helper-virt-hwe qemu-system-x86 qemu-system-common qemu-system-data
+  qemu-system-gui qemu-system-modules-opengl qemu-system-modules-spice qemu-block-extra qemu-utils
+  # Drucken und Geräte im Netzwerk finden
+  cups avahi-daemon hplip hplip-data printer-driver-foo2zjs printer-driver-foo2zjs-common
+  orca speech-dispatcher                               # Bildschirmleser und Sprachausgabe
+)
+# Snaps, die Scintilla OS entfernt. Rückgängig: sudo snap install <snap>
+# Firefox bleibt, solange er der Standardbrowser ist (siehe Schritt 3).
+readonly BLOAT_SNAPS=(hwctl firefox)
+# Dienste und Timer, die nur abgeschaltet werden, weil ihr Paket an anderem hängt.
+# Rückgängig: sudo systemctl enable --now <dienst>
+readonly BLOAT_SERVICES=(cups-browsed sssd openvpn ModemManager motd-news.timer)
+# Benutzerdienste, die gesperrt werden, weil ihr Paket am Ubuntu-Metapaket hängt.
+# spice-vdagent hilft nur innerhalb einer VM. Rückgängig: systemctl --user unmask <dienst>
+readonly BLOAT_USER_SERVICES=(spice-vdagent.service)
+# Programme, die beim Anmelden nicht mehr starten. Rückgängig: rm ~/.config/autostart/<name>.desktop
+readonly BLOAT_AUTOSTART=(
+  spice-vdagent                 # siehe oben
+  ubuntu-advantage-notification # Werbung für Ubuntu Pro (Teil von update-notifier, das bleibt)
+)
+
+# ── Schritt 3: Entschlacken ──────────────────────────────────────────────────
+
+remove_bloat() {
+  local pkg metas removable=()
+  for pkg in "${BLOAT_PACKAGES[@]}"; do
+    is_installed "$pkg" || continue
+    # Trockentest: Würde apt dabei ein Ubuntu-Metapaket mitnehmen, bleibt das Paket.
+    # Ohne Metapaket würden spätere Aufräumläufe (autoremove) große Teile des Desktops löschen.
+    metas=$(apt-get -s purge "$pkg" 2>/dev/null \
+      | awk '$1 == "Purg" || $1 == "Remv" {print $2}' \
+      | grep -E '^ubuntu-(desktop|minimal|standard)' || true)
+    if [[ -n "$metas" ]]; then
+      log "Keeping $pkg: removing it would also remove ${metas//$'\n'/ }"
+    else
+      removable+=("$pkg")
+    fi
+  done
+
+  if ((${#removable[@]} == 0)); then
+    log "No bloat packages to remove"
+  else
+    log "Removing bloat packages: ${removable[*]}"
+    sudo apt-get purge -y "${removable[@]}"
+  fi
+  # Verwaiste Abhängigkeiten der entfernten Pakete löschen. Sicher, weil die Metapakete oben geschützt bleiben.
+  sudo apt-get autoremove --purge -y
+
+  # Dienste abschalten, falls sie noch aktiv sind.
+  local svc
+  for svc in "${BLOAT_SERVICES[@]}"; do
+    if systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+      log "Disabling service: $svc"
+      sudo systemctl disable --now "$svc"
+    fi
+  done
+
+  # Benutzerdienste sperren (mask). Abschalten reicht nicht, weil ihr Paket sie fest
+  # an die Desktop-Sitzung bindet.
+  for svc in "${BLOAT_USER_SERVICES[@]}"; do
+    if [[ $(systemctl --user is-enabled "$svc" 2>/dev/null || true) != masked ]] \
+      && systemctl --user cat "$svc" &>/dev/null; then
+      log "Masking user service: $svc"
+      systemctl --user mask --now "$svc"
+    fi
+  done
+
+  # Autostarts abschalten: Eine gleichnamige Datei mit Hidden=true in
+  # ~/.config/autostart überdeckt die Systemdatei, ohne sie anzufassen.
+  local name file
+  for name in "${BLOAT_AUTOSTART[@]}"; do
+    file=~/.config/autostart/$name.desktop
+    [[ -e /etc/xdg/autostart/$name.desktop ]] || continue
+    grep -qsx 'Hidden=true' "$file" && continue
+    log "Disabling autostart: $name"
+    mkdir -p ~/.config/autostart
+    printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "$name" >"$file"
+  done
+
+  # Snaps entfernen. Firefox nur, wenn ein anderer Browser Standard ist,
+  # sonst stünde das System ohne Browser da.
+  local snap
+  for snap in "${BLOAT_SNAPS[@]}"; do
+    snap list "$snap" &>/dev/null || continue
+    if [[ $snap == firefox && $(xdg-settings get default-web-browser 2>/dev/null || true) == firefox* ]]; then
+      log "Keeping firefox: it is the default browser"
+      continue
+    fi
+    log "Removing snap: $snap"
+    sudo snap remove --purge "$snap"
+    # Das apt-Paket firefox ist nur eine Hülle, die den Snap nachinstallieren würde.
+    if [[ $snap == firefox ]] && is_installed firefox; then
+      sudo apt-get purge -y firefox
+    fi
+  done
+}

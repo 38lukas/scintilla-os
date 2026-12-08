@@ -6,15 +6,17 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups`, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl` und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen, richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`) und setzt zum Schluss den Look über `theme.sh`.
+Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups`, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl` und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen, richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, Discord als Snap) und setzt zum Schluss den Look über `theme.sh`.
 
 Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
 
 Claude Code wieder entfernen: `sudo apt remove claude-code`, dann `sudo rm /etc/apt/sources.list.d/claude-code.list /etc/apt/keyrings/claude-code.asc`.
 
-Entferntes zurückholen: `sudo apt install <paket>` bzw. `sudo snap install <snap>`, z. B. `sudo apt install cups` zum Drucken. Die Listen stehen oben in `install.sh`. Abgeschaltete Autostarts: Datei in `~/.config/autostart/` löschen. Gesperrte Benutzerdienste: `systemctl --user unmask <dienst>`.
+Entferntes zurückholen: `sudo apt install <paket>` bzw. `sudo snap install <snap>`, z. B. `sudo apt install cups` zum Drucken. Die Listen stehen oben in `steps/02-debloat.sh`. Abgeschaltete Autostarts: Datei in `~/.config/autostart/` löschen. Gesperrte Benutzerdienste: `systemctl --user unmask <dienst>`.
 
 Steam wieder entfernen: `sudo apt remove steam-installer`.
+
+Discord wieder entfernen: `sudo snap remove discord`.
 
 Nvidia-Treiber wieder entfernen: `sudo apt purge 'nvidia-*' 'libnvidia-*'`, dann neu starten (danach läuft wieder der freie Treiber nouveau).
 
@@ -27,6 +29,10 @@ bash install.sh
 ```
 
 Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
+
+Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Mehrere gehen auch (`bash install.sh claude theme`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst. Bereiche: `base` (Grundpakete), `debloat` (Entschlacken), `claude` (Desktop-App und Claude Code), `gaming` (32 Bit, Nvidia, Steam, Discord), `theme` (Look).
+
+Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `05-theme.sh`), `theme.sh` den Look.
 
 ## Theme-Prototyp
 
