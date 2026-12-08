@@ -6,7 +6,19 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. Es gibt noch kein Installations-Skript.
+Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`) und die Claude-Desktop-App aus Anthropics apt-Quelle. Design und Gaming folgen.
+
+Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
+
+## Installation
+
+Auf einer frischen Ubuntu-26.04-Installation im Repo-Ordner, als normaler Benutzer (nicht mit `sudo`):
+
+```bash
+bash install.sh
+```
+
+Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
 
 ## Plan
 

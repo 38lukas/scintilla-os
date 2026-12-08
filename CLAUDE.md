@@ -35,4 +35,4 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 
 ## Befehle
 - Syntax-Prüfung: `validate`-Skill, eine Zeile pro Prüfung.
-- Noch kein Installationsbefehl, `install.sh` folgt.
+- Installieren (nur auf Ubuntu 26.04, als normaler Benutzer): `bash install.sh`
