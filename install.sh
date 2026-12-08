@@ -28,14 +28,42 @@ readonly CODE_LIST=/etc/apt/sources.list.d/claude-code.list
 
 # Pakete, die Scintilla OS entfernt. Rückgängig: sudo apt install <paket>
 readonly BLOAT_PACKAGES=(
-  ubuntu-report apport apport-gtk whoopsie kdump-tools # Telemetrie und Fehlerberichte
+  ubuntu-report ubuntu-insights apport apport-gtk whoopsie kdump-tools # Telemetrie und Fehlerberichte
   ubuntu-pro-client                                    # Werbung für Ubuntu Pro
   yelp gnome-clocks gnome-characters gnome-font-viewer # kleine Apps
+  ubuntu-docs gnome-user-docs-de sysprof               # Handbücher, Entwickler-Profiler
   cloud-init sysstat                                   # Dienste ohne Nutzen auf dem Desktop
+  rygel                                                # Medienfreigabe im Netzwerk (DLNA)
+  # Eingabemethoden für Chinesisch, die der Installer mitbringt
+  ibus-table ibus-table-cangjie-big ibus-table-cangjie3 ibus-table-cangjie5
+  libchewing3 libchewing3-data libpinyin15 libpinyin-data
+  libm17n-0 m17n-db libotf1 libmarisa1 libopencc1.1 libopencc-data
+  # Software für virtuelle Maschinen (QEMU)
+  ubuntu-virt ubuntu-helper-virt-hwe qemu-system-x86 qemu-system-common qemu-system-data
+  qemu-system-gui qemu-system-modules-opengl qemu-system-modules-spice qemu-block-extra qemu-utils
+  # Drucken und Geräte im Netzwerk finden
+  cups avahi-daemon hplip hplip-data printer-driver-foo2zjs printer-driver-foo2zjs-common
+  orca speech-dispatcher                               # Bildschirmleser und Sprachausgabe
 )
-# Dienste, die nur abgeschaltet werden, weil ihr Paket an anderem hängt.
+# Snaps, die Scintilla OS entfernt. Rückgängig: sudo snap install <snap>
+# Firefox bleibt, solange er der Standardbrowser ist (siehe Schritt 3).
+readonly BLOAT_SNAPS=(hwctl firefox)
+# Dienste und Timer, die nur abgeschaltet werden, weil ihr Paket an anderem hängt.
 # Rückgängig: sudo systemctl enable --now <dienst>
-readonly BLOAT_SERVICES=(cups-browsed sssd openvpn ModemManager)
+readonly BLOAT_SERVICES=(cups-browsed sssd openvpn ModemManager motd-news.timer)
+# Benutzerdienste, die gesperrt werden, weil ihr Paket am Ubuntu-Metapaket hängt.
+# spice-vdagent hilft nur innerhalb einer VM. Rückgängig: systemctl --user unmask <dienst>
+readonly BLOAT_USER_SERVICES=(spice-vdagent.service)
+# Programme, die beim Anmelden nicht mehr starten. Rückgängig: rm ~/.config/autostart/<name>.desktop
+readonly BLOAT_AUTOSTART=(
+  spice-vdagent                 # siehe oben
+  ubuntu-advantage-notification # Werbung für Ubuntu Pro (Teil von update-notifier, das bleibt)
+)
+
+# Gaming-Pakete: Steam (aus multiverse), 32-Bit-Vulkan für ältere Spiele unter Proton, gamemode.
+readonly GAMING_PACKAGES=(steam-installer mesa-vulkan-drivers:i386 gamemode)
+# Wird true, wenn dieser Lauf den Nvidia-Treiber neu installiert hat (dann ist ein Neustart nötig).
+NVIDIA_DRIVER_NEW=false
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -138,6 +166,45 @@ remove_bloat() {
       sudo systemctl disable --now "$svc"
     fi
   done
+
+  # Benutzerdienste sperren (mask). Abschalten reicht nicht, weil ihr Paket sie fest
+  # an die Desktop-Sitzung bindet.
+  for svc in "${BLOAT_USER_SERVICES[@]}"; do
+    if [[ $(systemctl --user is-enabled "$svc" 2>/dev/null || true) != masked ]] \
+      && systemctl --user cat "$svc" &>/dev/null; then
+      log "Masking user service: $svc"
+      systemctl --user mask --now "$svc"
+    fi
+  done
+
+  # Autostarts abschalten: Eine gleichnamige Datei mit Hidden=true in
+  # ~/.config/autostart überdeckt die Systemdatei, ohne sie anzufassen.
+  local name file
+  for name in "${BLOAT_AUTOSTART[@]}"; do
+    file=~/.config/autostart/$name.desktop
+    [[ -e /etc/xdg/autostart/$name.desktop ]] || continue
+    grep -qsx 'Hidden=true' "$file" && continue
+    log "Disabling autostart: $name"
+    mkdir -p ~/.config/autostart
+    printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "$name" >"$file"
+  done
+
+  # Snaps entfernen. Firefox nur, wenn ein anderer Browser Standard ist,
+  # sonst stünde das System ohne Browser da.
+  local snap
+  for snap in "${BLOAT_SNAPS[@]}"; do
+    snap list "$snap" &>/dev/null || continue
+    if [[ $snap == firefox && $(xdg-settings get default-web-browser 2>/dev/null || true) == firefox* ]]; then
+      log "Keeping firefox: it is the default browser"
+      continue
+    fi
+    log "Removing snap: $snap"
+    sudo snap remove --purge "$snap"
+    # Das apt-Paket firefox ist nur eine Hülle, die den Snap nachinstallieren würde.
+    if [[ $snap == firefox ]] && is_installed firefox; then
+      sudo apt-get purge -y firefox
+    fi
+  done
 }
 
 # ── Schritt 4: Claude-Desktop-App installieren ───────────────────────────────
@@ -175,7 +242,84 @@ install_claude_code() {
   sudo apt-get install -y claude-code
 }
 
-# ── Schritt 6: Theme anwenden ────────────────────────────────────────────────
+# ── Schritt 7: Gaming einrichten ─────────────────────────────────────────────
+
+# Steam und viele Spiele brauchen 32-Bit-Bibliotheken. Dafür muss dpkg die
+# Architektur i386 zusätzlich kennen. Die Paketlisten lädt der nächste apt-get update.
+enable_i386() {
+  if dpkg --print-foreign-architectures | grep -qx i386; then
+    log "32-bit architecture (i386) already enabled"
+    return
+  fi
+  log "Enabling 32-bit architecture (i386)"
+  sudo dpkg --add-architecture i386
+}
+
+# Gibt die Versionsnummer des installierten Nvidia-Treibers aus (z. B. 620), sonst nichts.
+# Paketnamen sehen so aus: nvidia-driver-620 oder nvidia-driver-620-open.
+nvidia_driver_version() {
+  dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'nvidia-driver-*' 2>/dev/null \
+    | awk '$1 == "ii" {print $2}' \
+    | sed -nE 's/^nvidia-driver-([0-9]+).*/\1/p' \
+    | head -n 1 || true
+}
+
+# Installiert den von Ubuntu empfohlenen Nvidia-Treiber und dessen 32-Bit-Grafikbibliothek.
+install_nvidia_driver() {
+  # Ohne Nvidia-Grafikkarte gibt es nichts zu tun.
+  if [[ $(lspci 2>/dev/null) != *NVIDIA* ]]; then
+    log "No Nvidia GPU found, skipping Nvidia driver"
+    return
+  fi
+
+  local ver
+  ver=$(nvidia_driver_version)
+  if [[ -n "$ver" ]]; then
+    log "Nvidia driver $ver already installed"
+  else
+    # ubuntu-drivers wählt den passenden Treiber für die Grafikkarte selbst aus.
+    log "Installing the recommended Nvidia driver"
+    sudo apt-get update
+    is_installed ubuntu-drivers-common || sudo apt-get install -y ubuntu-drivers-common
+    sudo ubuntu-drivers install
+    ver=$(nvidia_driver_version)
+    [[ -n "$ver" ]] || die "ubuntu-drivers did not install an nvidia-driver package."
+    NVIDIA_DRIVER_NEW=true
+  fi
+
+  # 32-Bit-Teil des Treibers für Steam und ältere Spiele. Läuft auch bei vorhandenem
+  # Treiber, damit er bei einem erneuten Lauf nachinstalliert wird.
+  if is_installed "libnvidia-gl-$ver:i386"; then
+    log "32-bit Nvidia libraries already installed"
+  else
+    log "Installing 32-bit Nvidia libraries: libnvidia-gl-$ver:i386"
+    sudo apt-get update
+    sudo apt-get install -y "libnvidia-gl-$ver:i386"
+  fi
+}
+
+# Installiert Steam und die übrigen Gaming-Pakete.
+install_steam() {
+  # Steam liegt in der Paketquelle multiverse. Das Skript fügt keine Quellen hinzu, es prüft nur.
+  grep -Eqs '^Components:.*\bmultiverse\b' /etc/apt/sources.list.d/ubuntu.sources \
+    || grep -Eqs '^deb .*\bmultiverse\b' /etc/apt/sources.list \
+    || die "The multiverse repository is not enabled. Enable it with 'sudo add-apt-repository multiverse' and run the script again."
+
+  local pkg missing=()
+  for pkg in "${GAMING_PACKAGES[@]}"; do
+    is_installed "$pkg" || missing+=("$pkg")
+  done
+  if ((${#missing[@]} == 0)); then
+    log "Gaming packages already installed: ${GAMING_PACKAGES[*]}"
+    return
+  fi
+  # Die Steam-Lizenz fragt apt im Terminal ab; das Skript nimmt sie nicht automatisch an.
+  log "Installing gaming packages: ${missing[*]}"
+  sudo apt-get update
+  sudo apt-get install -y "${missing[@]}"
+}
+
+# ── Schritt 8: Theme anwenden ────────────────────────────────────────────────
 
 apply_theme() {
   log "Applying the Scintilla look"
@@ -190,8 +334,15 @@ main() {
   remove_bloat
   install_claude_desktop
   install_claude_code
+  enable_i386
+  install_nvidia_driver
+  install_steam
   apply_theme
   log "Done. Close and reopen the terminal and apps to see the new look. Then run 'claude' to sign in."
+  if [[ "$NVIDIA_DRIVER_NEW" == true ]]; then
+    log "Reboot to load the Nvidia driver."
+  fi
+  log "Then start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
 }
 
 main "$@"
