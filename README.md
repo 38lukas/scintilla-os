@@ -34,7 +34,7 @@ bash theme.sh reset    # zurück zu Ubuntus Standard
 ## Plan
 
 1. Ein Skript `install.sh` macht aus einer frischen Ubuntu-Installation Scintilla OS.
-2. Entwickelt und getestet wird zuerst in einer Ubuntu-VM, danach auf dem echten Laptop.
+2. Entwickelt und getestet wird direkt auf dem Laptop.
 3. Dann kommt die Claude-Integration (Skills, MCP-Server) direkt auf dem System dazu.
 
 ## Lernprojekt

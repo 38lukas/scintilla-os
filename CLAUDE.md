@@ -14,13 +14,14 @@ Lukas lernt mit diesem Projekt Linux. Jede Antwort, die etwas ändert oder einen
 - Ubuntu 26.04 LTS, GNOME, Dual Boot neben Windows 11.
 - Laptop Gigabyte Gaming A16 CVH: Intel i7-13620H, Nvidia RTX 5060 Laptop + Intel-iGPU (Hybridgrafik). Laut Händlerangaben, nicht geprüft.
 - Die Claude-Desktop-App gibt es nur für Debian/Ubuntu (`.deb`, Beta). Computer Use fehlt unter Linux.
-- Entwickelt wird unter Windows, getestet zuerst in einer Ubuntu-VM, erst dann auf dem Laptop. Skripte nie auf dem Windows-Rechner ausführen.
+- Entwickelt und getestet wird direkt auf dem Laptop. Das ist Lukas' echtes System, keine VM.
+- Skripte, die das System ändern (`install.sh`, `theme.sh`, alles mit `sudo`), startet Claude nie selbst. Lukas führt sie aus. Claude macht nur Syntax-Prüfungen und Befehle, die nur lesen.
 
 ## Delegation
 - **Klein** (Frage, 1–3 Dateien, Doku, `.claude/`): selbst erledigen.
 - **Normal** (mehr, neue Funktionen): ein `worker`-Subagent. Briefing: Ziel, schon gelesene Dateien, Grenzen, Prüfung. Bei Treibern, Partitionen, Bootloader oder dem Entfernen von Funktionen erst einen Plan zeigen und auf Freigabe warten.
 - **`reviewer` nur, wenn Lukas „review“ sagt.** Dessen 🔴/🟠-Befunde selbst beheben oder einmal an denselben Worker zurückgeben.
-- Abschlussbericht: was sich geändert hat, Prüfungen, was nur Lukas testen kann (VM/Laptop), Commit-Vorschlag, dann „Kurz erklärt“.
+- Abschlussbericht: was sich geändert hat, Prüfungen, was nur Lukas testen kann (Skript ausführen), Commit-Vorschlag, dann „Kurz erklärt“.
 
 ## Git
 Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchstens 72 Zeichen. Nie force-pushen, nie nicht committete Änderungen verwerfen.
