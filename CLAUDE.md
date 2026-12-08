@@ -36,3 +36,4 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 ## Befehle
 - Syntax-Prüfung: `validate`-Skill, eine Zeile pro Prüfung.
 - Installieren (nur auf Ubuntu 26.04, als normaler Benutzer): `bash install.sh`
+- Theme-Prototyp: `bash theme.sh`, zurücksetzen mit `bash theme.sh reset`

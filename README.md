@@ -20,6 +20,15 @@ bash install.sh
 
 Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
 
+## Theme-Prototyp
+
+Look: clean, Schwarz und Orange. `theme.sh` setzt den dunklen Modus, schwarzen Hintergrund und ein schwarzes Dock. Dazu schreibt es eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für echtes Schwarz und ein eigenes Orange in GNOME-Apps. Die Farbwerte stehen oben im Skript. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
+
+```bash
+bash theme.sh          # anwenden
+bash theme.sh reset    # zurück zu Ubuntus Standard
+```
+
 ## Plan
 
 1. Ein Skript `install.sh` macht aus einer frischen Ubuntu-Installation Scintilla OS.
