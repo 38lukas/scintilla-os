@@ -30,7 +30,8 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 - Skripte dürfen mehrfach laufen, ohne etwas kaputtzumachen: vorher prüfen, ob etwas schon installiert oder gesetzt ist.
 - Shell-Skripte immer mit LF-Zeilenenden (`.gitattributes` erzwingt das), sonst laufen sie unter Linux nicht.
 - Keine neuen Paketquellen, Abhängigkeiten oder Geheimnisse ohne Rückfrage.
-- Doku und Berichte auf Deutsch, Code und Codekommentare auf Englisch.
+- Doku, Berichte und Codekommentare auf Deutsch. Code, Log- und Fehlermeldungen auf Englisch.
+- Aufbau der Shell-Skripte beibehalten (Vorbild: `install.sh`, `theme.sh`): Abschnitte mit Trennlinie `# ── Titel ───`, Reihenfolge Einstellungen → Hilfsfunktionen → Schritte (`Schritt 1: …`) → Ablauf. Über jedem nicht selbsterklärenden Block ein kurzer deutscher Kommentar, der sagt, was passiert und warum.
 - Ehrlich berichten, was geprüft wurde und was nicht. Alles, was nur auf echtem Linux testbar ist, ausdrücklich so nennen.
 
 ## Befehle

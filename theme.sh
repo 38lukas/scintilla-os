@@ -1,43 +1,66 @@
 #!/usr/bin/env bash
-# Scintilla OS theme prototype: warm near-black with Claude orange.
-# Edit the palette below and run `bash theme.sh` again. Desktop, dock and terminal change instantly,
-# GTK4 apps (Files, Settings) pick up the CSS when you reopen them.
-# `bash theme.sh reset` restores Ubuntu's defaults.
+# Scintilla OS Theme-Prototyp: warmes Fast-Schwarz mit Claude-Orange.
+# Palette unten anpassen und `bash theme.sh` erneut starten. Desktop, Dock und Terminal ändern sich sofort,
+# GTK4-Apps (Dateien, Einstellungen) übernehmen das CSS nach dem Neuöffnen.
+# `bash theme.sh reset` stellt Ubuntus Standard wieder her.
+
+# Abbrechen bei Fehlern (-e), unbekannten Variablen (-u) und Fehlern in Pipes (pipefail).
 set -euo pipefail
 
-# --- Palette: the same colours as the Claude Orange themes for VS Code and Windows Terminal ---
-readonly BASE='#121110'          # deepest layer: desktop, dock, header bars, sidebars
-readonly BG='#171615'            # windows and terminal
-readonly SURFACE='#1E1C1B'       # cards, popovers, menus, inputs
-readonly OVERLAY='#33302D'       # borders; terminal black
-readonly FG='#E6E1D8'            # text
-readonly FG_MUTED='#B5ADA3'      # secondary text; terminal white
-readonly FG_DIM='#6B6560'        # comments, hints; terminal bright black
-readonly ORANGE='#D97757'        # accent (Claude orange)
-readonly ORANGE_BRIGHT='#E58A6C' # accent as text, hover
+# ── Palette ──────────────────────────────────────────────────────────────────
+# Dieselben Farben wie die Claude-Orange-Themes für VS Code und Windows Terminal.
+
+readonly BASE='#121110'          # tiefste Ebene: Desktop, Dock, Kopfleisten, Seitenleisten
+readonly BG='#171615'            # Fenster und Terminal
+readonly SURFACE='#1E1C1B'       # Karten, Popover, Menüs, Eingabefelder
+readonly OVERLAY='#33302D'       # Rahmen; Terminal-Schwarz
+readonly FG='#E6E1D8'            # Text
+readonly FG_MUTED='#B5ADA3'      # Nebentext; Terminal-Weiß
+readonly FG_DIM='#6B6560'        # Kommentare, Hinweise; helles Terminal-Schwarz
+readonly ORANGE='#D97757'        # Akzent (Claude-Orange)
+readonly ORANGE_BRIGHT='#E58A6C' # Akzent als Text, Hover
+# Terminalfarben, normal und hell.
 readonly RED='#E06C75' GREEN='#A9BC85' YELLOW='#E8B86D' BLUE='#7FA3C8' MAGENTA='#C3A6E8' CYAN='#7FB8B0'
 readonly RED_BRIGHT='#EB8C93' GREEN_BRIGHT='#BFD19C' YELLOW_BRIGHT='#F0CC8E' BLUE_BRIGHT='#9DBBD6'
 readonly MAGENTA_BRIGHT='#D4BDF0' CYAN_BRIGHT='#9DCFC8' WHITE_BRIGHT='#F0EBE3'
-# GNOME Shell (top bar, quick settings) only takes a preset: blue teal green yellow orange red pink purple slate
+# Die GNOME Shell (obere Leiste, Schnelleinstellungen) kennt nur feste Akzente:
+# blue teal green yellow orange red pink purple slate
 readonly SHELL_ACCENT=orange
 
+# ── Layout ───────────────────────────────────────────────────────────────────
+
+readonly DOCK_POSITION=BOTTOM # BOTTOM LEFT RIGHT
+readonly DOCK_ICON_SIZE=32    # Pixel, 16-64 (Ubuntu-Standard 48)
+readonly DOCK_FULL_WIDTH=false # true: Leiste über die ganze Kante; false: schwebend und mittig
+
+# ── Interne Namen und Pfade ──────────────────────────────────────────────────
+
+# gsettings-Schemas: die "Schubladen", in denen GNOME seine Einstellungen ablegt.
 readonly IFACE=org.gnome.desktop.interface
 readonly DESKTOP_BG=org.gnome.desktop.background
 readonly DOCK=org.gnome.shell.extensions.dash-to-dock
+readonly DESKTOP_ICONS=org.gnome.shell.extensions.ding
+# CSS-Datei für GTK4-Apps; die erste Zeile markiert sie als unsere.
 readonly GTK4_CSS="$HOME/.config/gtk-4.0/gtk.css"
 readonly CSS_MARKER='/* managed by scintilla-os theme.sh */'
-# Ptyxis, Ubuntu's terminal: user palettes are <data dir>/org.gnome.Ptyxis/palettes/<id>.palette
+# Ptyxis, Ubuntus Terminal: eigene Paletten liegen unter <data dir>/org.gnome.Ptyxis/palettes/<id>.palette
 readonly PTYXIS=org.gnome.Ptyxis
 readonly PALETTE_FILE="$HOME/.local/share/org.gnome.Ptyxis/palettes/scintilla.palette"
+# Der Prompt steht in .bashrc zwischen diesen zwei Markierungen.
 readonly BASHRC="$HOME/.bashrc"
 readonly PROMPT_BEGIN='# >>> scintilla-os theme.sh prompt >>>'
 readonly PROMPT_END='# <<< scintilla-os theme.sh prompt <<<'
 
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+# Statusmeldung in Magenta.
 log() { printf '\033[1;35m[scin]\033[0m %s\n' "$*"; }
+# Wahr, wenn es das gsettings-Schema auf diesem System gibt.
 has_schema() { gsettings list-schemas | grep -qx "$1"; }
+# Wahr, wenn die gtk.css von diesem Skript stammt.
 css_is_ours() { [[ -f "$GTK4_CSS" && "$(head -n 1 "$GTK4_CSS")" == "$CSS_MARKER" ]]; }
 
-# Prints the settings path of Ptyxis' default profile, nothing if Ptyxis or the profile is missing.
+# Gibt den Einstellungspfad von Ptyxis' Standardprofil aus; nichts, wenn Ptyxis oder das Profil fehlt.
 ptyxis_profile() {
   local uuid
   has_schema "$PTYXIS" || return 0
@@ -45,33 +68,47 @@ ptyxis_profile() {
   if [[ -n "$uuid" ]]; then printf '%s' "$PTYXIS.Profile:/org/gnome/Ptyxis/Profiles/$uuid/"; fi
 }
 
+# ── Zurücksetzen (`bash theme.sh reset`) ─────────────────────────────────────
+
 reset_theme() {
+  # Jede geänderte Einstellung zurück auf Ubuntus Standardwert.
   local key
-  for key in color-scheme accent-color gtk-theme; do gsettings reset "$IFACE" "$key"; done
+  for key in color-scheme accent-color gtk-theme clock-show-weekday show-battery-percentage; do gsettings reset "$IFACE" "$key"; done
   for key in picture-options color-shading-type primary-color; do gsettings reset "$DESKTOP_BG" "$key"; done
   if has_schema "$DOCK"; then
-    for key in custom-background-color background-color transparency-mode background-opacity; do gsettings reset "$DOCK" "$key"; done
+    for key in custom-background-color background-color transparency-mode background-opacity \
+      dock-position dash-max-icon-size extend-height show-trash show-mounts; do
+      gsettings reset "$DOCK" "$key"
+    done
   fi
+  if has_schema "$DESKTOP_ICONS"; then gsettings reset "$DESKTOP_ICONS" show-home; fi
+  # Die gtk.css nur löschen, wenn sie von uns stammt.
   if css_is_ours; then rm "$GTK4_CSS"; fi
+  # Terminal-Palette abwählen und Datei löschen.
   local profile
   profile=$(ptyxis_profile)
   if [[ -n "$profile" ]]; then gsettings reset "$profile" palette; fi
   rm -f "$PALETTE_FILE"
+  # Prompt-Block aus .bashrc entfernen.
   if [[ -f "$BASHRC" ]]; then remove_prompt_block; fi
   log "Theme reset to Ubuntu defaults. Reopen apps and terminals to see it."
 }
 
+# ── Schritt 1: Farben für Desktop und Dock ───────────────────────────────────
+
 apply_settings() {
+  # Dunkles Design und oranger Akzent.
   gsettings set "$IFACE" color-scheme prefer-dark
   gsettings set "$IFACE" accent-color "$SHELL_ACCENT"
-  # Older GTK3 apps ignore color-scheme and only turn dark with the dark Yaru theme.
+  # Ältere GTK3-Apps ignorieren color-scheme und werden nur mit dem dunklen Yaru-Theme dunkel.
   if [[ -d /usr/share/themes/Yaru-dark ]]; then
     gsettings set "$IFACE" gtk-theme Yaru-dark
   fi
+  # Kein Hintergrundbild, stattdessen eine einfarbige Fläche.
   gsettings set "$DESKTOP_BG" picture-options none
   gsettings set "$DESKTOP_BG" color-shading-type solid
   gsettings set "$DESKTOP_BG" primary-color "$BASE"
-  # Ubuntu's dock is a built-in dash-to-dock; skip it on systems without one.
+  # Ubuntus Dock ist ein eingebautes dash-to-dock; auf Systemen ohne Dock überspringen.
   if has_schema "$DOCK"; then
     gsettings set "$DOCK" custom-background-color true
     gsettings set "$DOCK" background-color "$BASE"
@@ -80,14 +117,38 @@ apply_settings() {
   fi
 }
 
+# ── Schritt 2: Layout von Leiste, Dock und Desktop ───────────────────────────
+
+apply_layout() {
+  # Wochentag und Akkustand in der oberen Leiste zeigen.
+  gsettings set "$IFACE" clock-show-weekday true
+  gsettings set "$IFACE" show-battery-percentage true
+  # Dock: Position und Größe setzen, Papierkorb und Laufwerke ausblenden.
+  if has_schema "$DOCK"; then
+    gsettings set "$DOCK" dock-position "$DOCK_POSITION"
+    gsettings set "$DOCK" dash-max-icon-size "$DOCK_ICON_SIZE"
+    gsettings set "$DOCK" extend-height "$DOCK_FULL_WIDTH"
+    gsettings set "$DOCK" show-trash false
+    gsettings set "$DOCK" show-mounts false
+  fi
+  # Ubuntus Desktop-Icons-Erweiterung legt einen Home-Ordner auf den Desktop; der Desktop bleibt leer.
+  if has_schema "$DESKTOP_ICONS"; then
+    gsettings set "$DESKTOP_ICONS" show-home false
+  else
+    log "Desktop icons extension not found, skipping the Home icon"
+  fi
+}
+
+# ── Schritt 3: Farben für GTK4-Apps ──────────────────────────────────────────
+
 write_gtk4_css() {
   mkdir -p "${GTK4_CSS%/*}"
-  # Never overwrite a gtk.css we did not write: keep it as a backup.
+  # Eine fremde gtk.css nie überschreiben: als Sicherung behalten.
   if [[ -f "$GTK4_CSS" ]] && ! css_is_ours; then
     mv "$GTK4_CSS" "$GTK4_CSS.bak"
     log "Kept your previous gtk.css as $GTK4_CSS.bak"
   fi
-  # libadwaita (1.6+) colour variables, see https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/css-variables.html
+  # Farbvariablen von libadwaita (1.6+), siehe https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/css-variables.html
   cat >"$GTK4_CSS" <<EOF
 $CSS_MARKER
 :root {
@@ -125,7 +186,10 @@ $CSS_MARKER
 EOF
 }
 
-# ANSI colours keep their usual meaning (red = error, green = added); orange marks sudo sessions.
+# ── Schritt 4: Terminal-Palette ──────────────────────────────────────────────
+
+# Die 16 Terminalfarben. ANSI-Farben behalten ihre übliche Bedeutung
+# (Rot = Fehler, Grün = hinzugefügt); Orange markiert sudo-Sitzungen.
 palette_colors() {
   cat <<EOF
 Foreground=$FG
@@ -158,35 +222,46 @@ EOF
 }
 
 apply_terminal_palette() {
+  # Ohne Profil gibt es nichts einzustellen (Ptyxis wurde noch nie geöffnet).
   local profile
   profile=$(ptyxis_profile)
   if [[ -z "$profile" ]]; then
     log "Terminal skipped: open Ptyxis (Terminal) once, then run theme.sh again"
     return
   fi
+  # Palettendatei schreiben (hell und dunkel mit denselben Farben) und im Profil auswählen.
   mkdir -p "${PALETTE_FILE%/*}"
   { printf '[Palette]\nName=Scintilla\n\n[Light]\n'; palette_colors; printf '\n[Dark]\n'; palette_colors; } >"$PALETTE_FILE"
   gsettings set "$profile" palette scintilla
 }
 
-rgb() { printf '%d;%d;%d' "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; } # '#D97757' -> '217;119;87'
+# ── Schritt 5: Prompt ────────────────────────────────────────────────────────
+
+# Wandelt eine Hex-Farbe in RGB-Zahlen um: '#D97757' -> '217;119;87'
+rgb() { printf '%d;%d;%d' "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; }
+# Löscht unseren Block (zwischen den Markierungen) aus .bashrc.
 remove_prompt_block() { sed -i "/^$PROMPT_BEGIN\$/,/^$PROMPT_END\$/d" "$BASHRC"; }
 
-# Orange user@host, blue path. True-colour escapes, so the prompt looks the same in any terminal palette.
+# Oranger user@host, blauer Pfad. Echtfarben-Codes, damit der Prompt in jeder Terminal-Palette gleich aussieht.
 apply_prompt() {
   touch "$BASHRC"
+  # Alten Block zuerst entfernen, damit er nie doppelt in .bashrc steht.
   remove_prompt_block
   local line
   line='PS1='"'"'\[\e]0;\u@\h: \w\a\]\[\e[1;38;2;'"$(rgb "$ORANGE")"'m\]\u@\h\[\e[0m\]:\[\e[38;2;'"$(rgb "$BLUE")"'m\]\w\[\e[0m\]\$ '"'"
   printf '%s\n%s\n%s\n' "$PROMPT_BEGIN" "$line" "$PROMPT_END" >>"$BASHRC"
 }
 
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+# Mit `reset` nur zurücksetzen und beenden.
 if [[ "${1:-}" == reset ]]; then
   reset_theme
   exit 0
 fi
 
 apply_settings
+apply_layout
 write_gtk4_css
 apply_terminal_palette
 apply_prompt

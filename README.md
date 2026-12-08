@@ -6,9 +6,11 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`) und die Claude-Desktop-App aus Anthropics apt-Quelle und setzt zum Schluss den Look über `theme.sh`. Gaming folgt.
+Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie, Fehlerberichte, Pro-Werbung und Kleinst-Apps, schaltet unnötige Dienste ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen und setzt zum Schluss den Look über `theme.sh`. Gaming folgt.
 
 Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
+
+Claude Code wieder entfernen: `sudo apt remove claude-code`, dann `sudo rm /etc/apt/sources.list.d/claude-code.list /etc/apt/keyrings/claude-code.asc`.
 
 ## Installation
 
