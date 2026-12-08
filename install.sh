@@ -4,6 +4,7 @@
 set -euo pipefail
 
 readonly BASE_PACKAGES=(curl git gnupg)
+readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Claude desktop app, from https://code.claude.com/docs/en/desktop-linux
 readonly CLAUDE_KEY_URL=https://downloads.claude.ai/claude-desktop/key.asc
@@ -61,11 +62,17 @@ install_claude_desktop() {
   sudo apt-get install -y claude-desktop
 }
 
+apply_theme() {
+  log "Applying the Scintilla look"
+  bash "$SCRIPT_DIR/theme.sh"
+}
+
 main() {
   check_system
   install_base_packages
   install_claude_desktop
-  log "Done."
+  apply_theme
+  log "Done. Close and reopen the terminal and apps to see the new look."
 }
 
 main "$@"

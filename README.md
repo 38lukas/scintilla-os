@@ -6,7 +6,7 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`) und die Claude-Desktop-App aus Anthropics apt-Quelle. Design und Gaming folgen.
+Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`) und die Claude-Desktop-App aus Anthropics apt-Quelle und setzt zum Schluss den Look über `theme.sh`. Gaming folgt.
 
 Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
 
@@ -22,7 +22,7 @@ Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
 
 ## Theme-Prototyp
 
-Look: clean, Schwarz und Orange. `theme.sh` setzt den dunklen Modus, schwarzen Hintergrund und ein schwarzes Dock. Dazu schreibt es eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für echtes Schwarz und ein eigenes Orange in GNOME-Apps. Die Farbwerte stehen oben im Skript. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
+Look: clean, warmes Fast-Schwarz und Claude-Orange (`#D97757`). Die Palette ist dieselbe wie in den Claude-Orange-Themes für VS Code und Windows Terminal. `theme.sh` setzt den dunklen Modus, Hintergrund und Dock, eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für GNOME-Apps und eine Palette für das Terminal (Ptyxis). Die Farbwerte stehen oben im Skript. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
 
 ```bash
 bash theme.sh          # anwenden
