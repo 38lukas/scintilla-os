@@ -2,13 +2,8 @@
 
 Scintilla OS ist Lukas' eigene, bloatfreie Linux-Distribution: Ubuntu 26.04 als Basis, darauf ein Einrichtungs-Skript für Gaming (Nvidia, Steam, Proton) und eine möglichst tiefe Claude-Integration. Stack: Bash-Skripte, `gsettings`/`dconf`, apt, GNOME-Erweiterungen, CSS-Theme. Doku: `README.md`. Planung und Entscheidungen: memex `Projekte/Scintilla OS/`.
 
-## Lernprojekt: immer kurz erklären
-Lukas lernt mit diesem Projekt Linux. Jede Antwort, die etwas ändert oder einen Linux-Begriff benutzt, endet mit einem Abschnitt **„Kurz erklärt“**:
-- 2–5 Sätze in einfachem Deutsch, verständlich ohne Linux-Vorwissen.
-- Fachbegriffe beim ersten Auftreten in einem Halbsatz erklären, z. B. „`apt`, der Paketmanager, also eine Art App Store für das Terminal“.
-- Gern ein Vergleich aus dem Alltag oder mit Windows.
-- Erklären, *was* passiert und *warum*, nicht jede Zeile.
-- Bei Befehlen, die das System ändern (`sudo`, Partitionen, Treiber, Bootloader): ein Satz dazu, was schiefgehen kann und wie man es rückgängig macht.
+## Antworten
+Kurz und verständlich, auf Deutsch. Keine eigenen Erklär-Abschnitte.
 
 ## Zielsystem
 - Ubuntu 26.04 LTS, GNOME, Dual Boot neben Windows 11.
@@ -21,7 +16,7 @@ Lukas lernt mit diesem Projekt Linux. Jede Antwort, die etwas ändert oder einen
 - **Klein** (Frage, 1–3 Dateien, Doku, `.claude/`): selbst erledigen.
 - **Normal** (mehr, neue Funktionen): ein `worker`-Subagent. Briefing: Ziel, schon gelesene Dateien, Grenzen, Prüfung. Bei Treibern, Partitionen, Bootloader oder dem Entfernen von Funktionen erst einen Plan zeigen und auf Freigabe warten.
 - **`reviewer` nur, wenn Lukas „review“ sagt.** Dessen 🔴/🟠-Befunde selbst beheben oder einmal an denselben Worker zurückgeben.
-- Abschlussbericht: was sich geändert hat, Prüfungen, was nur Lukas testen kann (Skript ausführen), Commit-Vorschlag, dann „Kurz erklärt“.
+- Abschlussbericht: was sich geändert hat, Prüfungen, was nur Lukas testen kann (Skript ausführen), Commit-Vorschlag.
 
 ## Git
 Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchstens 72 Zeichen. Nie force-pushen, nie nicht committete Änderungen verwerfen.

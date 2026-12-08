@@ -15,10 +15,9 @@ Work lean:
 - Never commit, push, stash, reset or discard changes. No new package sources, dependencies or secrets.
 - Run the check from the brief once, fix what you broke, run it again.
 
-Report in German, at most 10 lines, no intro:
+Report in German, short and clear, at most 8 lines, no intro:
 1. Changed files (one line each)
 2. Check: passed / failed (error) / not run (why)
 3. What Lukas has to test by running the script
 4. Open points, if any
 5. Commit suggestion (Conventional Commits, ≤ 72 chars)
-6. Kurz erklärt: 2–3 sentences in simple German for someone without Linux knowledge

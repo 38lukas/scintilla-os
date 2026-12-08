@@ -38,6 +38,12 @@ readonly PINNED_APPS=(com.anthropic.Claude.desktop org.gnome.Ptyxis.desktop stea
 readonly NAUTILUS_SCRIPT="$HOME/.local/share/nautilus/scripts/Claude Code im Terminal"
 readonly NAUTILUS_MARKER='# managed by scintilla-os'
 
+# Globale Notiz für Claude Code: gilt in jedem Ordner. Unser Teil steht zwischen den Markierungen,
+# eigene Zeilen außerhalb bleiben erhalten. Rückgängig: Block zwischen den Markierungen löschen.
+readonly CLAUDE_NOTES="$HOME/.claude/CLAUDE.md"
+readonly NOTES_BEGIN='<!-- >>> scintilla-os >>> -->'
+readonly NOTES_END='<!-- <<< scintilla-os <<< -->'
+
 # ── Schritt 4: Claude-Desktop-App installieren ───────────────────────────────
 
 install_claude_desktop() {
@@ -125,9 +131,60 @@ apply_nautilus_script() {
   applied "Files menu: Claude Code im Terminal"
 }
 
+# Gibt den Notiz-Block für Claude Code aus. Die Hardware wird beim Lauf erkannt, nicht fest eingetragen.
+claude_notes() {
+  local cpu ram gpus driver prime
+  # LC_ALL=C: englische Ausgabe, damit die Suchmuster unabhängig von der Systemsprache passen.
+  cpu=$(LC_ALL=C lscpu | sed -n 's/^Model name: *//p' | head -n 1)
+  ram=$(LC_ALL=C free -h --si | awk '/^Mem:/ {print $2}')
+  # Aus "0000:01:00.0 VGA compatible controller: NVIDIA ... (rev a1)" wird "NVIDIA ...".
+  gpus=$(LC_ALL=C lspci | grep -E 'VGA|3D|Display' | sed -E 's/^[^ ]+ [^:]+: //; s/ \(rev [0-9a-f]+\)$//; s/^/  - /')
+  driver=$(nvidia_driver_version)
+  prime=$(prime-select query 2>/dev/null || true)
+  # shellcheck source=/dev/null
+  . /etc/os-release
+  cat <<NOTES
+$NOTES_BEGIN
+# Scintilla OS
+
+Dieses System ist Scintilla OS: ${PRETTY_NAME}, eingerichtet mit \`install.sh\` aus \`$SCRIPT_DIR\`.
+Antworte kurz und verständlich, auf Deutsch.
+
+## System (erkannt am $(date +%F))
+- Desktop: $(gnome-shell --version 2>/dev/null || echo GNOME), ${XDG_SESSION_TYPE:-wayland}
+- CPU: ${cpu:-unknown}
+- RAM: ${ram:-unknown}
+- Grafik:
+${gpus:-  - unknown}
+- Nvidia-Treiber: ${driver:-nicht installiert}${prime:+, PRIME-Modus: $prime}
+
+## Einrichtung
+- Pakete über apt (main, universe, multiverse), Discord und VS Code als Snap, GNOME-Erweiterungen von extensions.gnome.org nur für den Benutzer.
+- Dauerhafte Änderungen gehören in \`$SCRIPT_DIR/steps/\`, nicht nur von Hand ins System. Bereiche einzeln: \`bash install.sh <bereich>\`.
+- Spiele auf der Nvidia-Karte: Steam-Startoption \`prime-run gamemoderun mangohud %command%\`.
+
+## Regeln
+- Befehle mit \`sudo\` und alles an Treibern, Partitionen oder Bootloader: erst sagen, was passiert, und fragen.
+$NOTES_END
+NOTES
+}
+
+# Schreibt den Notiz-Block nach ~/.claude/CLAUDE.md und ersetzt dabei einen alten Block.
+apply_claude_notes() {
+  mkdir -p "${CLAUDE_NOTES%/*}"
+  touch "$CLAUDE_NOTES"
+  # Alten Block entfernen, damit er nie doppelt dasteht.
+  sed -i "/^$NOTES_BEGIN\$/,/^$NOTES_END\$/d" "$CLAUDE_NOTES"
+  # Leerzeile vor dem Block nur, wenn die Datei mit eigenem Text endet.
+  if [[ -n "$(tail -n 1 "$CLAUDE_NOTES")" ]]; then printf '\n' >>"$CLAUDE_NOTES"; fi
+  claude_notes >>"$CLAUDE_NOTES"
+  applied "Claude Code system notes (~/.claude/CLAUDE.md)"
+}
+
 # Alles aus Schritt 5.1 zusammen.
 integrate_claude() {
   apply_claude_shortcuts
   pin_apps
   apply_nautilus_script
+  apply_claude_notes
 }

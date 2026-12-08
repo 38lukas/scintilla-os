@@ -6,7 +6,7 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups`, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl` und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen und bindet Claude ein (Super+C: Claude-App, Super+Shift+C: Claude Code im Terminal, Rechtsklick im Dateimanager → Skripte → „Claude Code im Terminal“, Claude, Terminal, Steam und Discord in der Taskleiste), richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, MangoHud und GOverlay, den Befehl `prime-run`, Discord als Snap), installiert Apps (VS Code als Snap von Microsoft) und setzt zum Schluss den Look (Bereich `theme`).
+Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups`, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl` und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen und bindet Claude ein (Super+C: Claude-App, Super+Shift+C: Claude Code im Terminal, Rechtsklick im Dateimanager → Skripte → „Claude Code im Terminal“, Claude, Terminal, Steam und Discord in der Taskleiste, eine Systemnotiz mit erkannter Hardware in `~/.claude/CLAUDE.md`, die Claude Code in jedem Ordner liest), richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, MangoHud und GOverlay, den Befehl `prime-run`, Discord als Snap), installiert Apps (VS Code als Snap von Microsoft) und setzt zum Schluss den Look (Bereich `theme`).
 
 Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
 
@@ -62,7 +62,3 @@ bash install.sh reset-theme  # zurück zu Ubuntus Standard
 1. Ein Skript `install.sh` macht aus einer frischen Ubuntu-Installation Scintilla OS.
 2. Entwickelt und getestet wird direkt auf dem Laptop.
 3. Dann kommt die Claude-Integration (Skills, MCP-Server) direkt auf dem System dazu.
-
-## Lernprojekt
-
-Das Projekt ist auch zum Linux-Lernen gedacht. Claude erklärt jeden Schritt kurz in einfachem Deutsch, siehe `CLAUDE.md`.
