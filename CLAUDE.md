@@ -15,7 +15,7 @@ Lukas lernt mit diesem Projekt Linux. Jede Antwort, die etwas ändert oder einen
 - Laptop Gigabyte Gaming A16 CVH: Intel i7-13620H, Nvidia RTX 5060 Laptop + Intel-iGPU (Hybridgrafik). Laut Händlerangaben, nicht geprüft.
 - Die Claude-Desktop-App gibt es nur für Debian/Ubuntu (`.deb`, Beta). Computer Use fehlt unter Linux.
 - Entwickelt und getestet wird direkt auf dem Laptop. Das ist Lukas' echtes System, keine VM.
-- Skripte, die das System ändern (`install.sh`, `theme.sh`, alles mit `sudo`), startet Claude nie selbst. Lukas führt sie aus. Claude macht nur Syntax-Prüfungen und Befehle, die nur lesen.
+- Skripte, die das System ändern (`install.sh`, alles mit `sudo`), startet Claude nie selbst. Lukas führt sie aus. Claude macht nur Syntax-Prüfungen und Befehle, die nur lesen.
 
 ## Delegation
 - **Klein** (Frage, 1–3 Dateien, Doku, `.claude/`): selbst erledigen.
@@ -32,10 +32,10 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 - Shell-Skripte immer mit LF-Zeilenenden (`.gitattributes` erzwingt das), sonst laufen sie unter Linux nicht.
 - Keine neuen Paketquellen, Abhängigkeiten oder Geheimnisse ohne Rückfrage.
 - Doku, Berichte und Codekommentare auf Deutsch. Code, Log- und Fehlermeldungen auf Englisch.
-- Aufbau der Shell-Skripte beibehalten (Vorbild: `install.sh`, `theme.sh`): Abschnitte mit Trennlinie `# ── Titel ───`, Reihenfolge Einstellungen → Hilfsfunktionen → Schritte (`Schritt 1: …`) → Ablauf. Über jedem nicht selbsterklärenden Block ein kurzer deutscher Kommentar, der sagt, was passiert und warum.
+- Aufbau der Shell-Skripte beibehalten (Vorbild: `install.sh`, `steps/`): Abschnitte mit Trennlinie `# ── Titel ───`, Reihenfolge Einstellungen → Hilfsfunktionen → Schritte (`Schritt 1: …`) → Ablauf. Über jedem nicht selbsterklärenden Block ein kurzer deutscher Kommentar, der sagt, was passiert und warum.
 - Ehrlich berichten, was geprüft wurde und was nicht. Alles, was nur auf echtem Linux testbar ist, ausdrücklich so nennen.
 
 ## Befehle
 - Syntax-Prüfung: `validate`-Skill, eine Zeile pro Prüfung.
 - Installieren (nur auf Ubuntu 26.04, als normaler Benutzer): `bash install.sh`
-- Theme-Prototyp: `bash theme.sh`, zurücksetzen mit `bash theme.sh reset`
+- Nur den Look: `bash install.sh theme`, zurücksetzen mit `bash install.sh reset-theme`

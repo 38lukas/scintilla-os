@@ -6,7 +6,7 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups`, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl` und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen, richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, Discord als Snap) und setzt zum Schluss den Look über `theme.sh`.
+Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups`, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl` und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen, richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, Discord als Snap) und setzt zum Schluss den Look (Bereich `theme`).
 
 Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
 
@@ -32,15 +32,15 @@ Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
 
 Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Mehrere gehen auch (`bash install.sh claude theme`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst. Bereiche: `base` (Grundpakete), `debloat` (Entschlacken), `claude` (Desktop-App und Claude Code), `gaming` (32 Bit, Nvidia, Steam, Discord), `theme` (Look).
 
-Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `05-theme.sh`), `theme.sh` den Look.
+Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `05-theme.sh`, der Look steht in `05-theme.sh`).
 
-## Theme-Prototyp
+## Theme
 
-Look: clean, warmes Fast-Schwarz und Claude-Orange (`#D97757`). Die Palette ist dieselbe wie in den Claude-Orange-Themes für VS Code und Windows Terminal. `theme.sh` setzt den dunklen Modus, Hintergrund und Dock, eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für GNOME-Apps und eine Palette für das Terminal (Ptyxis). Die Farbwerte stehen oben im Skript. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
+Look: clean, warmes Fast-Schwarz und Claude-Orange (`#D97757`). Die Palette ist dieselbe wie in den Claude-Orange-Themes für VS Code und Windows Terminal. Der Bereich `theme` (`steps/05-theme.sh`) setzt den dunklen Modus, ein eigenes Hintergrundbild (`assets/wallpaper.svg`, Fast-Schwarz mit orangem Leuchten), den Glas-Effekt [Blur My Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/), eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für GNOME-Apps und eine Palette für das Terminal (Ptyxis), die Icons `Papirus-Dark` und die Taskleiste [Simple Taskbar](https://extensions.gnome.org/extension/10448/simple-taskbar/) statt Ubuntus Dock. Beide Erweiterungen kommen von extensions.gnome.org und werden nach dem Ab- und wieder Anmelden sichtbar. Die Farbwerte stehen oben in `steps/05-theme.sh`. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
 
 ```bash
-bash theme.sh          # anwenden
-bash theme.sh reset    # zurück zu Ubuntus Standard
+bash install.sh theme        # anwenden
+bash install.sh reset-theme  # zurück zu Ubuntus Standard
 ```
 
 ## Plan

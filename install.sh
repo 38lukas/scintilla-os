@@ -4,6 +4,7 @@
 #
 # Aufruf: bash install.sh            alles einrichten
 #         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, gaming, theme
+#         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
 # Abbrechen bei Fehlern (-e), unbekannten Variablen (-u) und Fehlern in Pipes (pipefail).
@@ -11,7 +12,7 @@ set -euo pipefail
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
-# Ordner, in dem dieses Skript liegt (dort liegen auch theme.sh, lib/ und steps/).
+# Ordner, in dem dieses Skript liegt (dort liegen auch lib/ und steps/).
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
@@ -72,6 +73,12 @@ run_area() {
 
 main() {
   local area
+  # Nur den Look zurücksetzen und beenden.
+  if [[ "${1:-}" == reset-theme ]]; then
+    check_system
+    reset_theme
+    return
+  fi
   # Ohne Argumente alle Bereiche, sonst nur die genannten. Unbekannte Namen brechen ab, bevor etwas passiert.
   if (($# == 0)); then
     SELECTED_AREAS=("${AREAS[@]}")

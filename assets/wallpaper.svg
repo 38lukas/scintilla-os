@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1600" viewBox="0 0 2560 1600">
+  <!-- Scintilla OS Hintergrund: Fast-Schwarz mit weichem Claude-Orange-Leuchten.
+       Farben wie in steps/05-theme.sh (BASE #121110, ORANGE #D97757, ORANGE_BRIGHT #E58A6C).
+       Das Leuchten gibt dem Glas-Effekt (Blur My Shell) etwas, das er verwischen kann. -->
+  <defs>
+    <!-- Großes, warmes Leuchten unten rechts -->
+    <radialGradient id="glow-main" cx="1900" cy="1250" r="1150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E07A55" stop-opacity="0.70"/>
+      <stop offset="0.3" stop-color="#C9603C" stop-opacity="0.35"/>
+      <stop offset="0.65" stop-color="#6A2E1A" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#121110" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Kleineres, helleres Leuchten oben links -->
+    <radialGradient id="glow-top" cx="520" cy="300" r="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E58A6C" stop-opacity="0.30"/>
+      <stop offset="0.5" stop-color="#8A3F28" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#121110" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Der "Funke": ein kleiner, heller Kern im Hauptleuchten -->
+    <radialGradient id="spark" cx="1900" cy="1250" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2A27F" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#D97757" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Dunkler Rand, damit die Mitte ruhig bleibt -->
+    <radialGradient id="vignette" cx="1280" cy="800" r="1600" gradientUnits="userSpaceOnUse">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.45"/>
+    </radialGradient>
+    <!-- Feines Rauschen gegen sichtbare Farbstufen im Verlauf -->
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 0.05"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+
+  <rect width="2560" height="1600" fill="#121110"/>
+  <rect width="2560" height="1600" fill="url(#glow-main)"/>
+  <rect width="2560" height="1600" fill="url(#glow-top)"/>
+  <rect width="2560" height="1600" fill="url(#spark)"/>
+  <rect width="2560" height="1600" fill="url(#vignette)"/>
+  <rect width="2560" height="1600" filter="url(#grain)"/>
+</svg>
