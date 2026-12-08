@@ -83,9 +83,12 @@ readonly PROMPT_END='# <<< scintilla-os theme.sh prompt <<<'
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
 # Wahr, wenn es das gsettings-Schema auf diesem System gibt.
-has_schema() { gsettings list-schemas | grep -qx "$1"; }
-# Wahr, wenn die Schriftfamilie installiert ist (fc-list kennt alle Schriften des Systems).
-font_exists() { fc-list : family | tr ',' '\n' | grep -qxF "$1"; }
+# grep ohne -q: Mit -q hört grep beim ersten Treffer auf zu lesen, gsettings bekommt dann einen
+# Schreibfehler, und wegen pipefail gilt die ganze Prüfung als fehlgeschlagen.
+has_schema() { gsettings list-schemas | grep -x "$1" >/dev/null; }
+# Wahr, wenn die Schriftfamilie installiert ist (fc-list kennt alle Schriften des Systems
+# und gibt bei einem Namen als Muster nur passende Schriften aus).
+font_exists() { [[ -n $(fc-list "$1" family) ]]; }
 # Wahr, wenn die gtk.css von diesem Skript stammt.
 css_is_ours() { [[ -f "$GTK4_CSS" && "$(head -n 1 "$GTK4_CSS")" == "$CSS_MARKER" ]]; }
 
@@ -95,48 +98,6 @@ ptyxis_profile() {
   has_schema "$PTYXIS" || return 0
   uuid=$(gsettings get "$PTYXIS" default-profile-uuid | tr -d "'")
   if [[ -n "$uuid" ]]; then printf '%s' "$PTYXIS.Profile:/org/gnome/Ptyxis/Profiles/$uuid/"; fi
-}
-
-# Gibt die Einträge einer gsettings-Liste aus, einen pro Zeile.
-# Aus "['a', 'b']" wird "a" und "b"; eine leere Liste ("@as []") ergibt nichts.
-list_items() {
-  local value
-  value=$(gsettings get "$1" "$2")
-  value=${value#@as }
-  value=${value#[}
-  value=${value%]}
-  tr ',' '\n' <<<"$value" | sed -E "s/^ *'//; s/' *$//" | grep -v '^$' || true
-}
-
-# Fügt einen Eintrag zu einer gsettings-Liste hinzu (Schema, Schlüssel, Eintrag), wenn er fehlt.
-list_add() {
-  local items
-  mapfile -t items < <(list_items "$1" "$2")
-  printf '%s\n' "${items[@]}" | grep -qxF "$3" && return 0
-  items+=("$3")
-  list_write "$1" "$2" "${items[@]}"
-}
-
-# Entfernt einen Eintrag aus einer gsettings-Liste (Schema, Schlüssel, Eintrag).
-list_remove() {
-  local items keep=() item
-  mapfile -t items < <(list_items "$1" "$2")
-  for item in "${items[@]}"; do
-    [[ "$item" == "$3" ]] || keep+=("$item")
-  done
-  list_write "$1" "$2" "${keep[@]}"
-}
-
-# Schreibt eine gsettings-Liste neu (Schema, Schlüssel, Einträge…).
-list_write() {
-  local schema=$1 key=$2 out='' item
-  shift 2
-  for item in "$@"; do out+="${out:+, }'$item'"; done
-  if [[ -n "$out" ]]; then
-    gsettings set "$schema" "$key" "[$out]"
-  else
-    gsettings set "$schema" "$key" '@as []'
-  fi
 }
 
 # ── Zurücksetzen (`bash install.sh reset-theme`) ─────────────────────────────
@@ -411,7 +372,6 @@ apply_extensions() {
 # ── Ablauf des Bereichs ──────────────────────────────────────────────────────
 
 apply_theme() {
-  log "Applying the Scintilla look"
   install_theme_packages
   apply_settings
   apply_layout
@@ -419,5 +379,5 @@ apply_theme() {
   apply_terminal_palette
   apply_prompt
   apply_extensions
-  log "Theme applied: background $BG, accent $ORANGE. Log out and back in to see new extensions."
+  applied "Scintilla Theme"
 }

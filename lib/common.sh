@@ -65,6 +65,9 @@ installed() {
   printf '\n'
 }
 
+# Etwas wurde eingestellt (grün), z. B.: [Applied]    Scintilla Theme
+applied() { prefix; printf '%s[Applied]%s    %s\n' "$C_GREEN" "$C_RESET" "$*"; }
+
 # Etwas wird gerade installiert (gelb). Argumente: ein oder mehrere technische Namen.
 # Ausgabe z. B.: [Installing] MangoHud, GOverlay
 installing() {
@@ -77,6 +80,48 @@ installing() {
 
 # Fehlermeldung: [Scintilla] [Error] Text (rot), danach Abbruch.
 die() { prefix >&2; printf '%s[Error]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
+# Gibt die Einträge einer gsettings-Liste aus, einen pro Zeile.
+# Aus "['a', 'b']" wird "a" und "b"; eine leere Liste ("@as []") ergibt nichts.
+list_items() {
+  local value
+  value=$(gsettings get "$1" "$2")
+  value=${value#@as }
+  value=${value#[}
+  value=${value%]}
+  tr ',' '\n' <<<"$value" | sed -E "s/^ *'//; s/' *$//" | grep -v '^$' || true
+}
+
+# Fügt einen Eintrag zu einer gsettings-Liste hinzu (Schema, Schlüssel, Eintrag), wenn er fehlt.
+list_add() {
+  local items
+  mapfile -t items < <(list_items "$1" "$2")
+  printf '%s\n' "${items[@]}" | grep -qxF "$3" && return 0
+  items+=("$3")
+  list_write "$1" "$2" "${items[@]}"
+}
+
+# Entfernt einen Eintrag aus einer gsettings-Liste (Schema, Schlüssel, Eintrag).
+list_remove() {
+  local items keep=() item
+  mapfile -t items < <(list_items "$1" "$2")
+  for item in "${items[@]}"; do
+    [[ "$item" == "$3" ]] || keep+=("$item")
+  done
+  list_write "$1" "$2" "${keep[@]}"
+}
+
+# Schreibt eine gsettings-Liste neu (Schema, Schlüssel, Einträge…).
+list_write() {
+  local schema=$1 key=$2 out='' item
+  shift 2
+  for item in "$@"; do out+="${out:+, }'$item'"; done
+  if [[ -n "$out" ]]; then
+    gsettings set "$schema" "$key" "[$out]"
+  else
+    gsettings set "$schema" "$key" '@as []'
+  fi
+}
+
 # Wahr, wenn das Paket vollständig installiert ist.
 is_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
 

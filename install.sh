@@ -64,6 +64,7 @@ run_area() {
     claude)
       install_claude_desktop
       install_claude_code
+      integrate_claude
       ;;
     gaming)
       enable_i386
@@ -113,7 +114,7 @@ main() {
   section Done
   local msg=Done.
   if selected theme; then
-    msg+=" Close and reopen the terminal and apps to see the new look."
+    msg+=" Close and reopen the terminal and apps to see the new look. Log out and back in for new GNOME extensions."
   fi
   if selected claude; then
     msg+=" Then run 'claude' to sign in."
