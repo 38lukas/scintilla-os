@@ -11,7 +11,8 @@
 
 # Pakete für den Look: Papirus-Icons (Variante siehe ICON_THEME) und die Schriften (siehe UI_FONT, MONO_FONT).
 # Rückgängig: sudo apt remove papirus-icon-theme fonts-nunito fonts-jetbrains-mono
-readonly THEME_PACKAGES=(papirus-icon-theme fonts-nunito fonts-jetbrains-mono)
+# fastfetch zeigt beim Öffnen des Terminals das Scintilla-Logo und die Systemdaten.
+readonly THEME_PACKAGES=(papirus-icon-theme fonts-nunito fonts-jetbrains-mono fastfetch)
 
 # ── Palette ──────────────────────────────────────────────────────────────────
 # Dieselben Farben wie die Claude-Orange-Themes für VS Code und Windows Terminal.
@@ -39,7 +40,7 @@ readonly DOCK_POSITION=BOTTOM # BOTTOM LEFT RIGHT
 readonly DOCK_ICON_SIZE=32    # Pixel, 16-64 (Ubuntu-Standard 48)
 readonly DOCK_FULL_WIDTH=false # true: Leiste über die ganze Kante; false: schwebend und mittig
 
-# ── Icons, Hintergrund und Erweiterungen ─────────────────────────────────────
+# ── Icons, Schriften und Erweiterungen ───────────────────────────────────────
 
 # Icon-Theme aus dem Paket papirus-icon-theme (installiert install.sh, Bereich "theme").
 readonly ICON_THEME=Papirus-Dark
@@ -47,13 +48,28 @@ readonly ICON_THEME=Papirus-Dark
 # Form: "Name Größe", so wie GNOME sie speichert.
 readonly UI_FONT='Nunito 11'
 readonly MONO_FONT='JetBrains Mono 11'
-# Hintergrundbild aus dem Repo; wird nach WALLPAPER_FILE kopiert, damit es auch ohne Repo-Ordner bleibt.
-readonly WALLPAPER_SRC="$SCRIPT_DIR/assets/wallpaper.svg"
-readonly WALLPAPER_FILE="$HOME/.local/share/backgrounds/scintilla.svg"
+# Mauszeiger: dunkel mit orangem Rand. Die fertigen Dateien liegen im Repo (gezeichnet von tools/make-cursors.py)
+# und werden in den Icon-Ordner des Benutzers kopiert. Der Ordnername ist zugleich der Name des Themes.
+readonly CURSOR_THEME=Scintilla
+readonly CURSOR_SRC="$SCRIPT_DIR/assets/cursors/$CURSOR_THEME"
+readonly CURSOR_DIR="$HOME/.local/share/icons/$CURSOR_THEME"
 # GNOME-Erweiterungen von extensions.gnome.org, nur für diesen Benutzer:
 #   Simple Taskbar ersetzt Ubuntus Dock: https://extensions.gnome.org/extension/10448/simple-taskbar/
 #   Blur My Shell macht Leiste, Übersicht und Taskleiste milchglasartig: https://extensions.gnome.org/extension/3193/blur-my-shell/
-readonly EXTENSIONS=(simple-taskbar@sultech blur-my-shell@aunetx)
+#   Burn My Windows lässt Fenster beim Öffnen und Schließen verglühen: https://extensions.gnome.org/extension/4679/burn-my-windows/
+#   Rounded Window Corners Reborn rundet die Fensterecken: https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/
+readonly EXTENSIONS=(
+  simple-taskbar@sultech blur-my-shell@aunetx
+  burn-my-windows@schneegans.github.com rounded-window-corners@fxgn
+)
+# Burn My Windows liest seine Effekte aus Profildateien in diesem Ordner. Unsere heißt scintilla.conf.
+readonly BURN_PROFILE="$HOME/.config/burn-my-windows/profiles/scintilla.conf"
+readonly BURN_MARKER='# managed by scintilla-os'
+readonly BURN_TIME=1200 # Dauer des Effekts in Millisekunden
+# fastfetch: Vorlagen aus dem Repo und ihr Ziel. Die erste Zeile der config.jsonc markiert sie als unsere.
+readonly FASTFETCH_SRC="$SCRIPT_DIR/assets/fastfetch"
+readonly FASTFETCH_DIR="$HOME/.config/fastfetch"
+readonly FASTFETCH_MARKER='// managed by scintilla-os'
 readonly UBUNTU_DOCK_EXT=ubuntu-dock@ubuntu.com
 
 # ── Interne Namen und Pfade ──────────────────────────────────────────────────
@@ -62,7 +78,6 @@ readonly UBUNTU_DOCK_EXT=ubuntu-dock@ubuntu.com
 
 # gsettings-Schemas: die "Schubladen", in denen GNOME seine Einstellungen ablegt.
 readonly IFACE=org.gnome.desktop.interface
-readonly DESKTOP_BG=org.gnome.desktop.background
 readonly DOCK=org.gnome.shell.extensions.dash-to-dock
 readonly DESKTOP_ICONS=org.gnome.shell.extensions.ding
 # Hier merkt sich GNOME, welche Erweiterungen an- und abgeschaltet sind.
@@ -89,6 +104,9 @@ has_schema() { gsettings list-schemas | grep -x "$1" >/dev/null; }
 # Wahr, wenn die Schriftfamilie installiert ist (fc-list kennt alle Schriften des Systems
 # und gibt bei einem Namen als Muster nur passende Schriften aus).
 font_exists() { [[ -n $(fc-list "$1" family) ]]; }
+# Wahr, wenn das Burn-My-Windows-Profil bzw. die fastfetch-Konfiguration von diesem Skript stammt.
+burn_profile_is_ours() { [[ -f "$BURN_PROFILE" && "$(head -n 1 "$BURN_PROFILE")" == "$BURN_MARKER" ]]; }
+fastfetch_is_ours() { [[ -f "$FASTFETCH_DIR/config.jsonc" && "$(head -n 1 "$FASTFETCH_DIR/config.jsonc")" == "$FASTFETCH_MARKER" ]]; }
 # Wahr, wenn die gtk.css von diesem Skript stammt.
 css_is_ours() { [[ -f "$GTK4_CSS" && "$(head -n 1 "$GTK4_CSS")" == "$CSS_MARKER" ]]; }
 
@@ -105,9 +123,8 @@ ptyxis_profile() {
 reset_theme() {
   # Jede geänderte Einstellung zurück auf Ubuntus Standardwert.
   local key
-  for key in color-scheme accent-color gtk-theme icon-theme font-name document-font-name monospace-font-name clock-show-weekday show-battery-percentage; do gsettings reset "$IFACE" "$key"; done
-  for key in picture-uri picture-uri-dark picture-options color-shading-type primary-color; do gsettings reset "$DESKTOP_BG" "$key"; done
-  rm -f "$WALLPAPER_FILE"
+  for key in color-scheme accent-color gtk-theme icon-theme cursor-theme font-name document-font-name monospace-font-name clock-show-weekday show-battery-percentage; do gsettings reset "$IFACE" "$key"; done
+  rm -rf "${CURSOR_DIR:?}"
   if has_schema "$DOCK"; then
     for key in custom-background-color background-color transparency-mode background-opacity \
       dock-position dash-max-icon-size extend-height show-trash show-mounts; do
@@ -131,6 +148,9 @@ reset_theme() {
   rm -f "$PALETTE_FILE"
   # Prompt-Block aus .bashrc entfernen.
   if [[ -f "$BASHRC" ]]; then remove_prompt_block; fi
+  # Unser Effekt-Profil und unsere fastfetch-Dateien löschen, fremde bleiben.
+  if burn_profile_is_ours; then rm "$BURN_PROFILE"; fi
+  if fastfetch_is_ours; then rm -f "$FASTFETCH_DIR/config.jsonc" "$FASTFETCH_DIR/scintilla-logo.txt"; fi
   log "Theme reset to Ubuntu defaults. Reopen apps and terminals to see it."
 }
 
@@ -179,15 +199,7 @@ apply_settings() {
   else
     log "Font ${MONO_FONT% *} not installed, keeping the current monospace font"
   fi
-  # Hintergrundbild: Fast-Schwarz mit orangem Leuchten. Die Grundfarbe bleibt als Rückfall,
-  # falls das Bild fehlt. GNOME nimmt im dunklen Modus picture-uri-dark, daher beide setzen.
-  gsettings set "$DESKTOP_BG" color-shading-type solid
-  gsettings set "$DESKTOP_BG" primary-color "$BASE"
-  mkdir -p "${WALLPAPER_FILE%/*}"
-  cp "$WALLPAPER_SRC" "$WALLPAPER_FILE"
-  gsettings set "$DESKTOP_BG" picture-uri "file://$WALLPAPER_FILE"
-  gsettings set "$DESKTOP_BG" picture-uri-dark "file://$WALLPAPER_FILE"
-  gsettings set "$DESKTOP_BG" picture-options zoom
+  # Das Hintergrundbild fasst das Theme nicht an: Das wählt jeder selbst in den Einstellungen.
   # Ubuntus Dock ist ein eingebautes dash-to-dock; auf Systemen ohne Dock überspringen.
   if has_schema "$DOCK"; then
     gsettings set "$DOCK" custom-background-color true
@@ -329,7 +341,20 @@ apply_prompt() {
   remove_prompt_block
   local line
   line='PS1='"'"'\[\e]0;\u@\h: \w\a\]\[\e[1;38;2;'"$(rgb "$ORANGE")"'m\]\u@\h\[\e[0m\]:\[\e[38;2;'"$(rgb "$BLUE")"'m\]\w\[\e[0m\]\$ '"'"
-  printf '%s\n%s\n%s\n' "$PROMPT_BEGIN" "$line" "$PROMPT_END" >>"$BASHRC"
+  # Begrüßung mit fastfetch, nur in der ersten Shell eines Terminals (nicht in jeder Unter-Shell).
+  local greet='if [[ $SHLVL -eq 1 ]] && command -v fastfetch >/dev/null; then fastfetch; fi'
+  printf '%s\n%s\n%s\n%s\n' "$PROMPT_BEGIN" "$line" "$greet" "$PROMPT_END" >>"$BASHRC"
+}
+
+# Kopiert Logo und Konfiguration für fastfetch. Eine fremde config.jsonc bleibt unangetastet.
+apply_fastfetch() {
+  if [[ -f "$FASTFETCH_DIR/config.jsonc" ]] && ! fastfetch_is_ours; then
+    log "Keeping your fastfetch config: it was not created by Scintilla OS"
+    return
+  fi
+  mkdir -p "$FASTFETCH_DIR"
+  cp "$FASTFETCH_SRC/config.jsonc" "$FASTFETCH_DIR/config.jsonc"
+  cp "$FASTFETCH_SRC/logo.txt" "$FASTFETCH_DIR/scintilla-logo.txt"
 }
 
 # ── Schritt 8.6: Erweiterungen ───────────────────────────────────────────────
@@ -369,6 +394,42 @@ apply_extensions() {
   list_add "$SHELL_SCHEMA" disabled-extensions "$UBUNTU_DOCK_EXT"
 }
 
+# ── Schritt 8.7: Mauszeiger ──────────────────────────────────────────────────
+
+# Kopiert das Zeiger-Theme frisch in den Benutzerordner und wählt es aus.
+# -a erhält die Verknüpfungen (viele Zeiger haben mehrere Namen, die auf dieselbe Datei zeigen).
+apply_cursor() {
+  rm -rf "${CURSOR_DIR:?}"
+  mkdir -p "${CURSOR_DIR%/*}"
+  cp -a "$CURSOR_SRC" "$CURSOR_DIR"
+  gsettings set "$IFACE" cursor-theme "$CURSOR_THEME"
+}
+
+# ── Schritt 8.8: Fenster-Effekt ──────────────────────────────────────────────
+
+# Schreibt das Profil für Burn My Windows: Fenster verglühen in Claude-Orange ("Incinerate"),
+# das Standard-Feuer ist aus. Hat der Benutzer schon eigene Profile, bleibt alles, wie es ist.
+apply_burn_effect() {
+  local dir=${BURN_PROFILE%/*} other
+  mkdir -p "$dir"
+  other=$(find "$dir" -maxdepth 1 -name '*.conf' ! -name "${BURN_PROFILE##*/}" | head -n 1)
+  if [[ -n "$other" ]] || { [[ -f "$BURN_PROFILE" ]] && ! burn_profile_is_ours; }; then
+    log "Keeping your Burn My Windows profiles"
+    return
+  fi
+  # Format: Schlüsseldatei von GSettings; Texte stehen in einfachen Anführungszeichen.
+  local color
+  color=$(rgb "$ORANGE")
+  cat >"$BURN_PROFILE" <<PROFILE
+$BURN_MARKER
+[burn-my-windows-profile]
+fire-enable-effect=false
+incinerate-enable-effect=true
+incinerate-color='rgb(${color//;/, })'
+incinerate-animation-time=$BURN_TIME
+PROFILE
+}
+
 # ── Ablauf des Bereichs ──────────────────────────────────────────────────────
 
 apply_theme() {
@@ -378,6 +439,9 @@ apply_theme() {
   write_gtk4_css
   apply_terminal_palette
   apply_prompt
+  apply_fastfetch
+  apply_cursor
   apply_extensions
+  apply_burn_effect
   applied "Scintilla Theme"
 }

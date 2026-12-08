@@ -12,7 +12,26 @@
 # Rückgängig: sudo snap remove <name>
 readonly APP_SNAPS=(code:classic)
 
+# Apps als apt-Paket aus Ubuntus eigenen Quellen.
+#   gnome-sushi: Vorschau im Dateimanager. Datei markieren und Leertaste drücken.
+# Rückgängig: sudo apt remove <name>
+readonly APP_PACKAGES=(gnome-sushi)
+
 # ── Schritt 7: Apps installieren ─────────────────────────────────────────────
+
+# Installiert die App-Pakete, die noch fehlen.
+install_app_packages() {
+  local pkg missing=()
+  for pkg in "${APP_PACKAGES[@]}"; do
+    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
+  done
+  if ((${#missing[@]} == 0)); then
+    return
+  fi
+  installing "${missing[@]}"
+  sudo apt-get update
+  sudo apt-get install -y "${missing[@]}"
+}
 
 # Installiert die App-Snaps, die noch fehlen.
 install_app_snaps() {

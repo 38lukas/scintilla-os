@@ -73,7 +73,10 @@ run_area() {
       install_prime_run
       install_gaming_snaps
       ;;
-    apps) install_app_snaps ;;
+    apps)
+      install_app_packages
+      install_app_snaps
+      ;;
     theme) apply_theme ;;
   esac
 }
