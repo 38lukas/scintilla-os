@@ -23,10 +23,6 @@ readonly CLAUDE_SHORTCUTS=(
   "scintilla-claude|<Super>c|Claude|claude-desktop"
   "scintilla-claude-code|<Shift><Super>c|Claude Code|ptyxis --new-window -- claude"
 )
-# Hier legt GNOME eigene Tastenkürzel ab: eine Liste von Pfaden, darunter je Name, Tasten und Befehl.
-readonly MEDIA_KEYS=org.gnome.settings-daemon.plugins.media-keys
-readonly SHORTCUT_SCHEMA=org.gnome.settings-daemon.plugins.media-keys.custom-keybinding
-readonly SHORTCUT_DIR=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
 
 # Apps, die in der Taskleiste angeheftet werden (Namen der .desktop-Dateien). Fehlt eine App noch,
 # blendet GNOME sie aus, bis sie installiert ist. Vorhandene Pins bleiben, neue kommen hinten dazu.
@@ -56,9 +52,7 @@ install_claude_desktop() {
   add_anthropic_repo "$CLAUDE_KEY_URL" "$CLAUDE_KEYRING" "$CLAUDE_LIST" \
     "https://downloads.claude.ai/claude-desktop/apt/stable stable main"
 
-  installing claude-desktop
-  sudo apt-get update
-  sudo apt-get install -y claude-desktop
+  install_packages claude-desktop
 }
 
 # ── Schritt 5: Claude Code installieren ──────────────────────────────────────
@@ -74,27 +68,13 @@ install_claude_code() {
   add_anthropic_repo "$CODE_KEY_URL" "$CODE_KEYRING" "$CODE_LIST" \
     "https://downloads.claude.ai/claude-code/apt/stable stable main"
 
-  installing claude-code
-  sudo apt-get update
-  sudo apt-get install -y claude-code
+  install_packages claude-code
 }
 
 # ── Schritt 5.1: Claude überall erreichbar ───────────────────────────────────
 
 # Legt die eigenen Tastenkürzel an (Super+C: Claude-App, Super+Shift+C: Claude Code im Terminal).
-apply_claude_shortcuts() {
-  local entry id keys name command path
-  for entry in "${CLAUDE_SHORTCUTS[@]}"; do
-    IFS='|' read -r id keys name command <<<"$entry"
-    path="$SHORTCUT_DIR/$id/"
-    gsettings set "$SHORTCUT_SCHEMA:$path" name "$name"
-    gsettings set "$SHORTCUT_SCHEMA:$path" binding "$keys"
-    gsettings set "$SHORTCUT_SCHEMA:$path" command "$command"
-    # Erst durch den Eintrag in der Liste kennt GNOME das Kürzel.
-    list_add "$MEDIA_KEYS" custom-keybindings "$path"
-    applied "Shortcut $keys: $name"
-  done
-}
+apply_claude_shortcuts() { apply_shortcuts "${CLAUDE_SHORTCUTS[@]}"; }
 
 # Heftet die Apps an die Taskleiste (Simple Taskbar und Ubuntus Dock nutzen dieselbe Favoritenliste).
 pin_apps() {
@@ -173,8 +153,8 @@ NOTES
 apply_claude_notes() {
   mkdir -p "${CLAUDE_NOTES%/*}"
   touch "$CLAUDE_NOTES"
-  # Alten Block entfernen, damit er nie doppelt dasteht.
-  sed -i "/^$NOTES_BEGIN\$/,/^$NOTES_END\$/d" "$CLAUDE_NOTES"
+  # Alten Block entfernen, damit er nie doppelt dasteht. Ist er beschädigt, lieber nichts schreiben.
+  remove_marked_block "$CLAUDE_NOTES" "$NOTES_BEGIN" "$NOTES_END" || return 0
   # Leerzeile vor dem Block nur, wenn die Datei mit eigenem Text endet.
   if [[ -n "$(tail -n 1 "$CLAUDE_NOTES")" ]]; then printf '\n' >>"$CLAUDE_NOTES"; fi
   claude_notes >>"$CLAUDE_NOTES"

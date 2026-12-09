@@ -25,15 +25,7 @@ readonly SNAPSHOT_LAUNCHER="$HOME/.local/share/applications/scintilla-snapshot.d
 # ── Schritt 10: Schnappschüsse einrichten ────────────────────────────────────
 
 # Installiert Timeshift aus Ubuntus Paketquellen, wenn es fehlt.
-install_timeshift() {
-  if is_installed timeshift; then
-    installed timeshift
-    return
-  fi
-  installing timeshift
-  sudo apt-get update
-  sudo apt-get install -y timeshift
-}
+install_timeshift() { install_packages timeshift; }
 
 # Legt die Timeshift-Konfiguration an: rsync-Modus, Ablage auf der Root-Partition (/timeshift),
 # keine Zeitpläne, ohne Einrichtungsassistent. /home und /root ausdrücklich ausgeschlossen: Sonst

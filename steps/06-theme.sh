@@ -140,7 +140,7 @@ reset_theme() {
   if [[ -n "$profile" ]]; then gsettings reset "$profile" palette; fi
   rm -f "$PALETTE_FILE"
   # Prompt-Block aus .bashrc entfernen.
-  if [[ -f "$BASHRC" ]]; then remove_prompt_block; fi
+  if [[ -f "$BASHRC" ]]; then remove_prompt_block || true; fi
   # Unsere fastfetch-Dateien löschen, fremde bleiben.
   if fastfetch_is_ours; then rm -f "$FASTFETCH_DIR/config.jsonc" "$FASTFETCH_DIR/scintilla-logo.txt"; fi
   log "Theme reset to Ubuntu defaults. Reopen apps and terminals to see it."
@@ -149,18 +149,7 @@ reset_theme() {
 # ── Schritt 8.0: Pakete installieren ─────────────────────────────────────────
 
 # Installiert die fehlenden Theme-Pakete über apt.
-install_theme_packages() {
-  local pkg missing=()
-  for pkg in "${THEME_PACKAGES[@]}"; do
-    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
-  done
-  if ((${#missing[@]} == 0)); then
-    return
-  fi
-  installing "${missing[@]}"
-  sudo apt-get update
-  sudo apt-get install -y "${missing[@]}"
-}
+install_theme_packages() { install_packages "${THEME_PACKAGES[@]}"; }
 
 # ── Schritt 8.1: Farben für Desktop und Dock ─────────────────────────────────
 
@@ -324,13 +313,13 @@ apply_terminal_palette() {
 # Wandelt eine Hex-Farbe in RGB-Zahlen um: '#D97757' -> '217;119;87'
 rgb() { printf '%d;%d;%d' "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; }
 # Löscht unseren Block (zwischen den Markierungen) aus .bashrc.
-remove_prompt_block() { sed -i "/^$PROMPT_BEGIN\$/,/^$PROMPT_END\$/d" "$BASHRC"; }
+remove_prompt_block() { remove_marked_block "$BASHRC" "$PROMPT_BEGIN" "$PROMPT_END"; }
 
 # Oranger user@host, blauer Pfad. Echtfarben-Codes, damit der Prompt in jeder Terminal-Palette gleich aussieht.
 apply_prompt() {
   touch "$BASHRC"
-  # Alten Block zuerst entfernen, damit er nie doppelt in .bashrc steht.
-  remove_prompt_block
+  # Alten Block zuerst entfernen, damit er nie doppelt in .bashrc steht. Ist er beschädigt, nichts schreiben.
+  remove_prompt_block || return 0
   local line
   line='PS1='"'"'\[\e]0;\u@\h: \w\a\]\[\e[1;38;2;'"$(rgb "$ORANGE")"'m\]\u@\h\[\e[0m\]:\[\e[38;2;'"$(rgb "$BLUE")"'m\]\w\[\e[0m\]\$ '"'"
   # Begrüßung mit fastfetch, nur in der ersten Shell eines Terminals (nicht in jeder Unter-Shell).

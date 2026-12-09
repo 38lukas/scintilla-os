@@ -36,6 +36,8 @@ enable_i386() {
   fi
   installing "32-bit architecture (i386)"
   sudo dpkg --add-architecture i386
+  # Neue Architektur: Die Paketlisten müssen neu geladen werden.
+  APT_UPDATED=false
 }
 
 # Gibt die Versionsnummer des installierten Nvidia-Treibers aus (z. B. 620), sonst nichts.
@@ -62,7 +64,7 @@ install_nvidia_driver() {
   else
     # ubuntu-drivers wählt den passenden Treiber für die Grafikkarte selbst aus.
     installing "Nvidia driver (recommended by ubuntu-drivers)"
-    sudo apt-get update
+    apt_update
     is_installed ubuntu-drivers-common || sudo apt-get install -y ubuntu-drivers-common
     sudo ubuntu-drivers install
     ver=$(nvidia_driver_version)
@@ -76,7 +78,7 @@ install_nvidia_driver() {
     installed "32-bit Nvidia libraries"
   else
     installing "32-bit Nvidia libraries"
-    sudo apt-get update
+    apt_update
     sudo apt-get install -y "libnvidia-gl-$ver:i386"
   fi
 }
@@ -88,17 +90,8 @@ install_steam() {
     || grep -Eqs '^deb .*\bmultiverse\b' /etc/apt/sources.list \
     || die "The multiverse repository is not enabled. Enable it with 'sudo add-apt-repository multiverse' and run the script again."
 
-  local pkg missing=()
-  for pkg in "${GAMING_PACKAGES[@]}"; do
-    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
-  done
-  if ((${#missing[@]} == 0)); then
-    return
-  fi
   # Die Steam-Lizenz fragt apt im Terminal ab; das Skript nimmt sie nicht automatisch an.
-  installing "${missing[@]}"
-  sudo apt-get update
-  sudo apt-get install -y "${missing[@]}"
+  install_packages "${GAMING_PACKAGES[@]}"
 }
 
 # Inhalt von prime-run. Bei Hybridgrafik ("on-demand") läuft sonst alles auf der Intel-Grafik,
@@ -142,17 +135,7 @@ install_prime_run() {
 }
 
 # Installiert die Gaming-Snaps, die noch fehlen.
-install_gaming_snaps() {
-  local snap
-  for snap in "${GAMING_SNAPS[@]}"; do
-    if snap list "$snap" &>/dev/null; then
-      installed "$snap" snap
-      continue
-    fi
-    installing "$snap"
-    sudo snap install "$snap"
-  done
-}
+install_gaming_snaps() { install_snaps "${GAMING_SNAPS[@]}"; }
 
 # Gibt "<version> <url> <sha256>" der amd64-.deb aus dem neuesten Heroic-Release aus, sonst nichts.
 # Ohne jq: Die JSON-Antwort wird an Kommas und Klammern in Zeilen zerlegt. In jedem Asset steht
@@ -178,8 +161,12 @@ install_heroic() {
 
   # Nur https-Downloads aus den Releases des offiziellen Repos annehmen.
   if [[ -z "$version" || "$url" != "https://github.com/$HEROIC_REPO/releases/download/"*-linux-amd64.deb ]]; then
-    [[ -n "$current" ]] || die "Could not get the latest Heroic release from GitHub. Check the internet connection and run the script again."
-    log "GitHub not reachable, keeping Heroic $current"
+    # Ohne GitHub nur Heroic überspringen; die übrigen Bereiche laufen weiter.
+    if [[ -z "$current" ]]; then
+      log "Could not get the latest Heroic release from GitHub, skipping Heroic. Run the script again later."
+    else
+      log "GitHub not reachable, keeping Heroic $current"
+    fi
     return
   fi
   if [[ -n "$current" ]] && dpkg --compare-versions "$current" ge "$version"; then

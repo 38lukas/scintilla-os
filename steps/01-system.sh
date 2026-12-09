@@ -27,17 +27,4 @@ check_system() {
 
 # ── Schritt 2: Basispakete installieren ──────────────────────────────────────
 
-install_base_packages() {
-  # Meldet vorhandene Pakete und sammelt die, die noch fehlen.
-  local pkg missing=()
-  for pkg in "${BASE_PACKAGES[@]}"; do
-    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
-  done
-  # Nichts fehlt: Schritt überspringen.
-  if ((${#missing[@]} == 0)); then
-    return
-  fi
-  installing "${missing[@]}"
-  sudo apt-get update
-  sudo apt-get install -y "${missing[@]}"
-}
+install_base_packages() { install_packages "${BASE_PACKAGES[@]}"; }

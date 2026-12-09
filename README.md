@@ -42,9 +42,11 @@ Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Me
 
 Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `08-snapshots.sh`, der Look steht in `06-theme.sh`).
 
+Tests: `bash tests/run.sh` prüft ohne Systemänderung die Heroic-Release-Abfrage, die Auswertung von `scintilla-updates` und das Aufräumen der Schnappschüsse (mit Attrappen für curl, apt-get, sudo und timeshift, Daten in `tests/fixtures/`).
+
 ## Schnappschüsse
 
-Der Bereich `snapshots` (`steps/08-snapshots.sh`) installiert Timeshift (rsync-Modus) und macht automatisch einen Schnappschuss des Systems vor jedem apt-Lauf und vor jedem Lauf von `install.sh`. Gesichert wird das System, nicht `/home`. Die Schnappschüsse liegen in `/timeshift/snapshots/` auf der Root-Partition. Es bleiben die 3 neuesten, höchstens einer pro Stunde (Einstellungen oben in `steps/08-snapshots.sh`). Eine vorhandene Timeshift-Konfiguration bleibt unangetastet.
+Der Bereich `snapshots` (`steps/08-snapshots.sh`) installiert Timeshift (rsync-Modus) und macht automatisch einen Schnappschuss des Systems vor jedem apt-Lauf und vor jedem Lauf von `install.sh`. Gesichert wird das System, nicht `/home`. Die Schnappschüsse liegen in `/timeshift/snapshots/` auf der Root-Partition. Es bleiben die 3 neuesten, höchstens einer pro Stunde (Einstellungen oben in `steps/08-snapshots.sh`). Selbst in der Timeshift-App angelegte Schnappschüsse löscht das Skript nie. Eine vorhandene Timeshift-Konfiguration bleibt unangetastet.
 
 Wiederherstellen: in der Timeshift-App oder mit `sudo timeshift --restore`. Startet das System nicht mehr: vom Ubuntu-USB-Stick starten („Ubuntu ausprobieren“), Timeshift dort installieren und wiederherstellen. Wegen Dual Boot mit Windows: GRUB beim Wiederherstellen nicht neu installieren (in der App unter „Bootloader-Optionen“ abwählen, im Terminal die Frage nach GRUB mit Nein beantworten), sonst kann der Windows-Eintrag im Bootmenü fehlen.
 

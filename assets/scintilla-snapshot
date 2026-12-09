@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scintilla OS: macht vor Systemänderungen einen Timeshift-Schnappschuss und behält nur die neuesten.
+# Scintilla OS: macht vor Systemänderungen einen Timeshift-Schnappschuss und behält nur die neuesten eigenen.
 # Wird von steps/08-snapshots.sh nach /usr/local/sbin/scintilla-snapshot installiert; @KEEP@ und
 # @MIN_MINUTES@ ersetzt der Schritt durch die Einstellungen von dort.
 # Aufruf (als root): scintilla-snapshot [--manual] "<kommentar>"
@@ -14,6 +14,9 @@ readonly KEEP=@KEEP@
 readonly MIN_MINUTES=@MIN_MINUTES@
 # Hier legt Timeshift im rsync-Modus je Schnappschuss einen Ordner <YYYY-MM-DD_HH-MM-SS> an.
 readonly SNAPSHOT_DIR=/timeshift/snapshots
+# Kommentare unserer Aufrufer (apt-Hook, install.sh, App, Standard ohne Kommentar). Nur diese Schnappschüsse
+# räumt das Skript auf; selbst in der Timeshift-App angelegte bleiben.
+readonly OUR_COMMENTS=("before apt" "before install.sh" manual scintilla)
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -27,6 +30,16 @@ snapshots() {
     dir=${dir%/}
     printf '%s\n' "${dir##*/}"
   done
+}
+
+# Wahr, wenn der Schnappschuss von uns stammt. Timeshift legt den Kommentar in info.json ab: "comments" : "…".
+is_ours() {
+  local comment item
+  comment=$(sed -nE 's/^[[:space:]]*"comments"[[:space:]]*:[[:space:]]*"(.*)"[[:space:]]*,?[[:space:]]*$/\1/p' "$SNAPSHOT_DIR/$1/info.json" 2>/dev/null)
+  for item in "${OUR_COMMENTS[@]}"; do
+    [[ "$comment" == "$item" ]] && return 0
+  done
+  return 1
 }
 
 # Wandelt einen Namen wie 2026-12-09_14-30-00 in Sekunden seit 1970 um.
@@ -58,10 +71,13 @@ fi
 log "Creating Timeshift snapshot: ${1:-scintilla}"
 timeshift --create --scripted --comments "${1:-scintilla}" || { log "Timeshift snapshot failed" >&2; exit 1; }
 
-# Älteste löschen, bis höchstens KEEP übrig sind.
-mapfile -t all < <(snapshots)
-for ((i = 0; i < ${#all[@]} - KEEP; i++)); do
-  log "Deleting old snapshot ${all[i]}"
-  timeshift --delete --snapshot "${all[i]}" --scripted || log "Could not delete snapshot ${all[i]}" >&2
+# Älteste eigene löschen, bis höchstens KEEP eigene übrig sind.
+ours=()
+for name in $(snapshots); do
+  if is_ours "$name"; then ours+=("$name"); fi
+done
+for ((i = 0; i < ${#ours[@]} - KEEP; i++)); do
+  log "Deleting old snapshot ${ours[i]}"
+  timeshift --delete --snapshot "${ours[i]}" --scripted || log "Could not delete snapshot ${ours[i]}" >&2
 done
 exit 0

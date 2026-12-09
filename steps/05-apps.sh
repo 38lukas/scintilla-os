@@ -59,51 +59,13 @@ readonly INSTALL_LAUNCHER="$HOME/.local/share/applications/scintilla-install.des
 # ── Schritt 7: Apps installieren ─────────────────────────────────────────────
 
 # Installiert die App-Pakete, die noch fehlen.
-install_app_packages() {
-  local pkg missing=()
-  for pkg in "${APP_PACKAGES[@]}"; do
-    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
-  done
-  if ((${#missing[@]} == 0)); then
-    return
-  fi
-  installing "${missing[@]}"
-  sudo apt-get update
-  sudo apt-get install -y "${missing[@]}"
-}
+install_app_packages() { install_packages "${APP_PACKAGES[@]}"; }
 
 # Installiert die App-Snaps, die noch fehlen.
-install_app_snaps() {
-  local entry name
-  for entry in "${APP_SNAPS[@]}"; do
-    name=${entry%%:*}
-    if snap list "$name" &>/dev/null; then
-      installed "$name" snap
-      continue
-    fi
-    installing "$name"
-    if [[ "$entry" == *:classic ]]; then
-      sudo snap install "$name" --classic
-    else
-      sudo snap install "$name"
-    fi
-  done
-}
+install_app_snaps() { install_snaps "${APP_SNAPS[@]}"; }
 
-# Legt die Tastenkürzel für Apps an (Super+Shift+S: Screenshot). Nutzt die Pfade aus steps/03-claude.sh.
-apply_app_shortcuts() {
-  local entry id keys name command path
-  for entry in "${APP_SHORTCUTS[@]}"; do
-    IFS='|' read -r id keys name command <<<"$entry"
-    path="$SHORTCUT_DIR/$id/"
-    gsettings set "$SHORTCUT_SCHEMA:$path" name "$name"
-    gsettings set "$SHORTCUT_SCHEMA:$path" binding "$keys"
-    gsettings set "$SHORTCUT_SCHEMA:$path" command "$command"
-    # Erst durch den Eintrag in der Liste kennt GNOME das Kürzel.
-    list_add "$MEDIA_KEYS" custom-keybindings "$path"
-    applied "Shortcut $keys: $name"
-  done
-}
+# Legt die Tastenkürzel für Apps an (Super+Shift+S: Screenshot).
+apply_app_shortcuts() { apply_shortcuts "${APP_SHORTCUTS[@]}"; }
 
 # ── Schritt 7.1: App-Ordner ──────────────────────────────────────────────────
 

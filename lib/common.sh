@@ -9,6 +9,14 @@
 # Erwarteter Fingerabdruck des Signaturschlüssels von Anthropic (für Desktop-App und Claude Code gleich).
 readonly CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 
+# Hier legt GNOME eigene Tastenkürzel ab: eine Liste von Pfaden, darunter je Name, Tasten und Befehl.
+readonly MEDIA_KEYS=org.gnome.settings-daemon.plugins.media-keys
+readonly SHORTCUT_SCHEMA=org.gnome.settings-daemon.plugins.media-keys.custom-keybinding
+readonly SHORTCUT_DIR=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
+
+# Wird true nach dem ersten apt-get update eines Laufs (siehe apt_update). Eine neue Paketquelle setzt es zurück.
+APT_UPDATED=false
+
 # Farben für die Konsole, dieselben wie im Theme (Orange, Grün, Rot aus steps/06-theme.sh).
 # Nur im Terminal: Wird die Ausgabe in eine Datei umgeleitet, bleiben die Steuerzeichen weg.
 if [[ -t 1 ]]; then
@@ -155,8 +163,76 @@ write_if_changed() {
   printf '%s\n' "$content" >"$dest"
 }
 
+# Löscht den Block zwischen zwei Markierungszeilen (Datei, Anfang, Ende). Fehlt die Endmarkierung, bleibt die
+# Datei unverändert und die Funktion endet mit Fehler: sed würde sonst alles bis zum Dateiende löschen.
+remove_marked_block() {
+  local file=$1 begin=$2 end=$3
+  grep -qxF -- "$begin" "$file" || return 0
+  if ! grep -qxF -- "$end" "$file"; then
+    log "Not changing $file: the line '$end' is missing below '$begin'. Fix it by hand."
+    return 1
+  fi
+  sed -i "/^$begin\$/,/^$end\$/d" "$file"
+}
+
 # Wahr, wenn das Paket vollständig installiert ist.
 is_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+
+# Lädt die Paketlisten, höchstens einmal pro Lauf: Danach ändern sich die Quellen nur durch
+# add_anthropic_repo oder eine neue Architektur, und die setzen APT_UPDATED zurück.
+apt_update() {
+  [[ "$APT_UPDATED" == true ]] && return 0
+  sudo apt-get update
+  APT_UPDATED=true
+}
+
+# Installiert apt-Pakete, die fehlen. Vorhandene werden als installiert gemeldet.
+install_packages() {
+  local pkg missing=()
+  for pkg in "$@"; do
+    if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
+  done
+  # Nichts fehlt: nichts zu tun.
+  if ((${#missing[@]} == 0)); then
+    return
+  fi
+  installing "${missing[@]}"
+  apt_update
+  sudo apt-get install -y "${missing[@]}"
+}
+
+# Installiert Snaps, die fehlen. Form: name oder name:classic (Snap ohne Sandbox).
+install_snaps() {
+  local entry name
+  for entry in "$@"; do
+    name=${entry%%:*}
+    if snap list "$name" &>/dev/null; then
+      installed "$name" snap
+      continue
+    fi
+    installing "$name"
+    if [[ "$entry" == *:classic ]]; then
+      sudo snap install "$name" --classic
+    else
+      sudo snap install "$name"
+    fi
+  done
+}
+
+# Legt eigene GNOME-Tastenkürzel an. Form je Eintrag: "Kennung|Tasten|Name|Befehl".
+apply_shortcuts() {
+  local entry id keys name command path
+  for entry in "$@"; do
+    IFS='|' read -r id keys name command <<<"$entry"
+    path="$SHORTCUT_DIR/$id/"
+    gsettings set "$SHORTCUT_SCHEMA:$path" name "$name"
+    gsettings set "$SHORTCUT_SCHEMA:$path" binding "$keys"
+    gsettings set "$SHORTCUT_SCHEMA:$path" command "$command"
+    # Erst durch den Eintrag in der Liste kennt GNOME das Kürzel.
+    list_add "$MEDIA_KEYS" custom-keybindings "$path"
+    applied "Shortcut $keys: $name"
+  done
+}
 
 # Trägt eine apt-Paketquelle von Anthropic ein.
 # Argumente: Schlüssel-URL, Ablageort des Schlüssels, Listendatei, Quelle ("<url> <suite> <component>").
@@ -179,4 +255,6 @@ add_anthropic_repo() {
 
   # Paketquelle eintragen; apt akzeptiert daraus nur Pakete mit diesem Schlüssel.
   echo "deb [arch=amd64,arm64 signed-by=$keyring] $source" | sudo tee "$list" >/dev/null
+  # Neue Quelle: Die Paketlisten müssen neu geladen werden.
+  APT_UPDATED=false
 }
