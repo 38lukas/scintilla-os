@@ -139,6 +139,22 @@ install_if_changed() {
   rm -f "$tmp"
 }
 
+# Eigene App-Symbole des Benutzers (SVG); GNOME findet sie dort über ihren Namen.
+readonly USER_ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+
+# Wie install_if_changed, aber für Dateien des Benutzers (ohne sudo). Argumente: Ziel, Name für die Ausgabe.
+write_if_changed() {
+  local dest=$1 name=$2 content
+  content=$(cat)
+  if [[ -f "$dest" && "$(<"$dest")" == "$content" ]]; then
+    installed "$name"
+    return
+  fi
+  installing "$name"
+  mkdir -p "${dest%/*}"
+  printf '%s\n' "$content" >"$dest"
+}
+
 # Wahr, wenn das Paket vollständig installiert ist.
 is_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
 

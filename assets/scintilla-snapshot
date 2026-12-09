@@ -2,7 +2,8 @@
 # Scintilla OS: macht vor Systemänderungen einen Timeshift-Schnappschuss und behält nur die neuesten.
 # Wird von steps/08-snapshots.sh nach /usr/local/sbin/scintilla-snapshot installiert; @KEEP@ und
 # @MIN_MINUTES@ ersetzt der Schritt durch die Einstellungen von dort.
-# Aufruf (als root): scintilla-snapshot "<kommentar>"
+# Aufruf (als root): scintilla-snapshot [--manual] "<kommentar>"
+#   --manual: von Hand (App "Schnappschuss"): ohne Mindestabstand, Fenster bleibt am Ende offen.
 # Aufrufer (apt-Hook, install.sh) werten Fehler nur aus und brechen nie ab.
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
@@ -34,11 +35,20 @@ to_epoch() { date -d "${1:0:10} ${1:11:2}:${1:14:2}:${1:17:2}" +%s 2>/dev/null; 
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 [[ $EUID -eq 0 ]] || { log "scintilla-snapshot must run as root" >&2; exit 1; }
+
+# Von Hand gestartet: Fenster erst auf Enter schließen, auch bei Fehlern, damit die Meldung lesbar bleibt.
+manual=false
+if [[ "${1:-}" == --manual ]]; then
+  manual=true
+  shift
+  trap 'read -rp "Press Enter to close. " _' EXIT
+fi
+
 command -v timeshift >/dev/null || { log "timeshift is not installed, skipping snapshot" >&2; exit 1; }
 
-# Mindestabstand: neuester Schnappschuss noch frisch, dann nichts tun.
+# Mindestabstand: neuester Schnappschuss noch frisch, dann nichts tun (gilt nicht von Hand).
 newest=$(snapshots | tail -n 1)
-if [[ -n "$newest" ]] && newest_epoch=$(to_epoch "$newest"); then
+if [[ $manual == false && -n "$newest" ]] && newest_epoch=$(to_epoch "$newest"); then
   if (($(date +%s) - newest_epoch < MIN_MINUTES * 60)); then
     log "Last snapshot $newest is younger than $MIN_MINUTES minutes, skipping"
     exit 0

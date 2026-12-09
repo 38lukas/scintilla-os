@@ -48,6 +48,12 @@ readonly FOLDERS_SCHEMA=org.gnome.desktop.app-folders
 # Rückgängig: sudo rm /usr/local/bin/scintilla-updates
 readonly UPDATES_HELPER_SRC="$SCRIPT_DIR/assets/scintilla-updates"
 readonly UPDATES_HELPER=/usr/local/bin/scintilla-updates
+# App-Einträge "Scintilla Updates" (Übersicht, danach auf Wunsch installieren) und "Scintilla Install"
+# (startet install.sh aus diesem Ordner im Terminal). Symbole aus assets/icons.
+# Rückgängig: rm ~/.local/share/applications/scintilla-{updates,install}.desktop
+#             ~/.local/share/icons/hicolor/scalable/apps/scintilla-{updates,install}.svg
+readonly UPDATES_LAUNCHER="$HOME/.local/share/applications/scintilla-updates.desktop"
+readonly INSTALL_LAUNCHER="$HOME/.local/share/applications/scintilla-install.desktop"
 
 # ── Schritt 7: Apps installieren ─────────────────────────────────────────────
 
@@ -122,9 +128,42 @@ set_app_folders() {
   applied "App folders: $(IFS=','; printf '%s' "${names[*]}" | sed 's/,/, /g')"
 }
 
-# ── Schritt 7.2: Updates prüfen ──────────────────────────────────────────────
+# ── Schritt 7.2: Updates prüfen und Scintilla-Apps ──────────────────────────────────────────────
 
-# Installiert den Befehl scintilla-updates (aktualisiert ihn, wenn er abweicht).
+# Installiert den Befehl scintilla-updates (aktualisiert ihn, wenn er abweicht) und seinen App-Eintrag.
 install_updates_helper() {
   install_if_changed "$UPDATES_HELPER" 755 scintilla-updates <"$UPDATES_HELPER_SRC"
+  write_if_changed "$USER_ICON_DIR/scintilla-updates.svg" "Updates icon" <"$SCRIPT_DIR/assets/icons/scintilla-updates.svg"
+  write_if_changed "$UPDATES_LAUNCHER" "Scintilla Updates app" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Scintilla Updates
+Comment=Show pending updates and install them
+Exec=ptyxis --new-window -- $UPDATES_HELPER --app
+TryExec=$UPDATES_HELPER
+Icon=scintilla-updates
+Terminal=false
+Categories=System;
+EOF
+}
+
+# App-Eintrag "Scintilla Install": install.sh im Terminal, Fenster bleibt bis Enter offen.
+install_install_launcher() {
+  # Der Pfad steht ungeschützt in der Exec-Zeile; mit Leerzeichen würde er dort zerfallen.
+  if [[ "$SCRIPT_DIR" == *[[:space:]]* ]]; then
+    log "Skipping Scintilla Install app: the repository path contains spaces"
+    return
+  fi
+  write_if_changed "$USER_ICON_DIR/scintilla-install.svg" "Install icon" <"$SCRIPT_DIR/assets/icons/scintilla-install.svg"
+  write_if_changed "$INSTALL_LAUNCHER" "Scintilla Install app" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Scintilla Install
+Comment=Run install.sh to set up or update Scintilla OS
+Exec=ptyxis --new-window -d $SCRIPT_DIR -- bash -c "bash install.sh; read -rp 'Press Enter to close. ' _"
+TryExec=ptyxis
+Icon=scintilla-install
+Terminal=false
+Categories=System;
+EOF
 }

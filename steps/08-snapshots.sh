@@ -17,6 +17,10 @@ readonly TIMESHIFT_CONFIG=/etc/timeshift/timeshift.json
 readonly SNAPSHOT_HELPER_SRC="$SCRIPT_DIR/assets/scintilla-snapshot"
 readonly SNAPSHOT_HELPER=/usr/local/sbin/scintilla-snapshot
 readonly SNAPSHOT_APT_HOOK=/etc/apt/apt.conf.d/80-scintilla-snapshot
+# App-Eintrag: macht sofort einen Schnappschuss (fragt im Terminal nach dem Passwort).
+# Rückgängig: rm ~/.local/share/applications/scintilla-snapshot.desktop
+#             ~/.local/share/icons/hicolor/scalable/apps/scintilla-snapshot.svg
+readonly SNAPSHOT_LAUNCHER="$HOME/.local/share/applications/scintilla-snapshot.desktop"
 
 # ── Schritt 10: Schnappschüsse einrichten ────────────────────────────────────
 
@@ -79,5 +83,21 @@ install_apt_snapshot_hook() {
   install_if_changed "$SNAPSHOT_APT_HOOK" 644 "apt snapshot hook" <<EOF
 // Scintilla OS: Timeshift-Schnappschuss vor jedem dpkg-Lauf (siehe steps/08-snapshots.sh).
 DPkg::Pre-Invoke { "if [ -x $SNAPSHOT_HELPER ]; then $SNAPSHOT_HELPER 'before apt' || true; fi"; };
+EOF
+}
+
+# App-Eintrag "Scintilla Snapshot" mit eigenem Symbol aus assets/icons.
+install_snapshot_launcher() {
+  write_if_changed "$USER_ICON_DIR/scintilla-snapshot.svg" "Snapshot icon" <"$SCRIPT_DIR/assets/icons/scintilla-snapshot.svg"
+  write_if_changed "$SNAPSHOT_LAUNCHER" "Scintilla Snapshot app" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Scintilla Snapshot
+Comment=Create a Timeshift snapshot of the system now
+Exec=ptyxis --new-window -- sudo $SNAPSHOT_HELPER --manual manual
+TryExec=$SNAPSHOT_HELPER
+Icon=scintilla-snapshot
+Terminal=false
+Categories=System;
 EOF
 }

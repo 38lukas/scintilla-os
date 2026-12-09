@@ -2,7 +2,8 @@
 # Scintilla OS: fasst vor einem Upgrade zusammen, welche apt-Updates anstehen. Ändert nichts am System,
 # außer die Paketlisten aufzufrischen, wenn sie älter als eine Stunde sind (sudo apt-get update).
 # Wird von steps/05-apps.sh nach /usr/local/bin/scintilla-updates installiert.
-# Aufruf (als normaler Benutzer): scintilla-updates
+# Aufruf (als normaler Benutzer): scintilla-updates [--app]
+#   --app: aus dem App-Menü: danach fragen, ob installiert werden soll, Fenster bleibt offen.
 set -euo pipefail
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
@@ -68,6 +69,16 @@ print_names() {
 }
 
 # ── Ablauf ───────────────────────────────────────────────────────────────────
+
+# Aus dem App-Menü gestartet (--app): Übersicht zeigen, auf Wunsch installieren, Fenster bis Enter offen halten.
+if [[ "${1:-}" == --app ]]; then
+  "$0" || true
+  printf '\n'
+  read -rp "Install updates now (sudo apt full-upgrade)? [y/N] " answer
+  if [[ "${answer,,}" == [yj]* ]]; then sudo apt full-upgrade || true; fi
+  read -rp "Press Enter to close. " _
+  exit 0
+fi
 
 # Schritt 1: Paketlisten nur auffrischen, wenn sie zu alt sind.
 stamp=$UPDATE_STAMP

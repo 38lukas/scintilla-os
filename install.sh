@@ -69,6 +69,7 @@ run_area() {
       configure_timeshift
       install_snapshot_helper
       install_apt_snapshot_hook
+      install_snapshot_launcher
       ;;
     debloat) remove_bloat ;;
     claude)
@@ -89,6 +90,7 @@ run_area() {
       apply_app_shortcuts
       set_app_folders
       install_updates_helper
+      install_install_launcher
       ;;
     theme) apply_theme ;;
     entertainment) install_web_apps ;;
