@@ -23,6 +23,13 @@ readonly BLOAT_PACKAGES=(
   qemu-system-gui qemu-system-modules-opengl qemu-system-modules-spice qemu-block-extra qemu-utils
   # Drucken und Geräte im Netzwerk finden
   cups avahi-daemon hplip hplip-data printer-driver-foo2zjs printer-driver-foo2zjs-common
+  # Reste des Druckens: Werkzeuge, Filter, Treiber und Druckereinrichtung. libcups2 bleibt (GTK braucht es),
+  # ebenso die PPD-Sammlungen, an denen das Ubuntu-Metapaket hängt (der Trockentest unten hält sie ohnehin).
+  bluez-cups cups-bsd cups-client cups-common cups-filters cups-filters-core-drivers cups-ipp-utils
+  cups-pk-helper cups-ppdc legacy-printer-app python3-cups python3-cupshelpers
+  system-config-printer-common system-config-printer-udev printer-driver-brlaser printer-driver-c2esp
+  printer-driver-m2300w printer-driver-min12xxw printer-driver-ptouch printer-driver-pxljr
+  printer-driver-sag-gdi printer-driver-splix
   orca speech-dispatcher                               # Bildschirmleser und Sprachausgabe
 )
 # Snaps, die Scintilla OS entfernt. Rückgängig: sudo snap install <snap>
