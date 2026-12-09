@@ -56,16 +56,10 @@ readonly CURSOR_DIR="$HOME/.local/share/icons/$CURSOR_THEME"
 # GNOME-Erweiterungen von extensions.gnome.org, nur für diesen Benutzer:
 #   Simple Taskbar ersetzt Ubuntus Dock: https://extensions.gnome.org/extension/10448/simple-taskbar/
 #   Blur My Shell macht Leiste, Übersicht und Taskleiste milchglasartig: https://extensions.gnome.org/extension/3193/blur-my-shell/
-#   Burn My Windows lässt Fenster beim Öffnen und Schließen verglühen: https://extensions.gnome.org/extension/4679/burn-my-windows/
 #   Rounded Window Corners Reborn rundet die Fensterecken: https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/
 readonly EXTENSIONS=(
-  simple-taskbar@sultech blur-my-shell@aunetx
-  burn-my-windows@schneegans.github.com rounded-window-corners@fxgn
+  simple-taskbar@sultech blur-my-shell@aunetx rounded-window-corners@fxgn
 )
-# Burn My Windows liest seine Effekte aus Profildateien in diesem Ordner. Unsere heißt scintilla.conf.
-readonly BURN_PROFILE="$HOME/.config/burn-my-windows/profiles/scintilla.conf"
-readonly BURN_MARKER='# managed by scintilla-os'
-readonly BURN_TIME=1200 # Dauer des Effekts in Millisekunden
 # fastfetch: Vorlagen aus dem Repo und ihr Ziel. Die erste Zeile der config.jsonc markiert sie als unsere.
 readonly FASTFETCH_SRC="$SCRIPT_DIR/assets/fastfetch"
 readonly FASTFETCH_DIR="$HOME/.config/fastfetch"
@@ -104,8 +98,7 @@ has_schema() { gsettings list-schemas | grep -x "$1" >/dev/null; }
 # Wahr, wenn die Schriftfamilie installiert ist (fc-list kennt alle Schriften des Systems
 # und gibt bei einem Namen als Muster nur passende Schriften aus).
 font_exists() { [[ -n $(fc-list "$1" family) ]]; }
-# Wahr, wenn das Burn-My-Windows-Profil bzw. die fastfetch-Konfiguration von diesem Skript stammt.
-burn_profile_is_ours() { [[ -f "$BURN_PROFILE" && "$(head -n 1 "$BURN_PROFILE")" == "$BURN_MARKER" ]]; }
+# Wahr, wenn die fastfetch-Konfiguration von diesem Skript stammt.
 fastfetch_is_ours() { [[ -f "$FASTFETCH_DIR/config.jsonc" && "$(head -n 1 "$FASTFETCH_DIR/config.jsonc")" == "$FASTFETCH_MARKER" ]]; }
 # Wahr, wenn die gtk.css von diesem Skript stammt.
 css_is_ours() { [[ -f "$GTK4_CSS" && "$(head -n 1 "$GTK4_CSS")" == "$CSS_MARKER" ]]; }
@@ -148,8 +141,7 @@ reset_theme() {
   rm -f "$PALETTE_FILE"
   # Prompt-Block aus .bashrc entfernen.
   if [[ -f "$BASHRC" ]]; then remove_prompt_block; fi
-  # Unser Effekt-Profil und unsere fastfetch-Dateien löschen, fremde bleiben.
-  if burn_profile_is_ours; then rm "$BURN_PROFILE"; fi
+  # Unsere fastfetch-Dateien löschen, fremde bleiben.
   if fastfetch_is_ours; then rm -f "$FASTFETCH_DIR/config.jsonc" "$FASTFETCH_DIR/scintilla-logo.txt"; fi
   log "Theme reset to Ubuntu defaults. Reopen apps and terminals to see it."
 }
@@ -405,31 +397,6 @@ apply_cursor() {
   gsettings set "$IFACE" cursor-theme "$CURSOR_THEME"
 }
 
-# ── Schritt 8.8: Fenster-Effekt ──────────────────────────────────────────────
-
-# Schreibt das Profil für Burn My Windows: Fenster verglühen in Claude-Orange ("Incinerate"),
-# das Standard-Feuer ist aus. Hat der Benutzer schon eigene Profile, bleibt alles, wie es ist.
-apply_burn_effect() {
-  local dir=${BURN_PROFILE%/*} other
-  mkdir -p "$dir"
-  other=$(find "$dir" -maxdepth 1 -name '*.conf' ! -name "${BURN_PROFILE##*/}" | head -n 1)
-  if [[ -n "$other" ]] || { [[ -f "$BURN_PROFILE" ]] && ! burn_profile_is_ours; }; then
-    log "Keeping your Burn My Windows profiles"
-    return
-  fi
-  # Format: Schlüsseldatei von GSettings; Texte stehen in einfachen Anführungszeichen.
-  local color
-  color=$(rgb "$ORANGE")
-  cat >"$BURN_PROFILE" <<PROFILE
-$BURN_MARKER
-[burn-my-windows-profile]
-fire-enable-effect=false
-incinerate-enable-effect=true
-incinerate-color='rgb(${color//;/, })'
-incinerate-animation-time=$BURN_TIME
-PROFILE
-}
-
 # ── Ablauf des Bereichs ──────────────────────────────────────────────────────
 
 apply_theme() {
@@ -442,6 +409,5 @@ apply_theme() {
   apply_fastfetch
   apply_cursor
   apply_extensions
-  apply_burn_effect
   applied "Scintilla Theme"
 }
