@@ -81,6 +81,7 @@ run_area() {
       enable_i386
       install_nvidia_driver
       install_steam
+      install_heroic
       install_prime_run
       install_gaming_snaps
       ;;

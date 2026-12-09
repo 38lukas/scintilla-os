@@ -25,7 +25,7 @@ declare -rA DISPLAY_NAMES=(
   [curl]=curl [git]=Git [gnupg]=GnuPG
   [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
   [steam-installer]=Steam [mesa-vulkan-drivers:i386]="32-bit Vulkan drivers"
-  [gamemode]=GameMode [mangohud]=MangoHud [goverlay]=GOverlay [discord]=Discord
+  [gamemode]=GameMode [mangohud]=MangoHud [goverlay]=GOverlay [discord]=Discord [heroic]="Heroic Games Launcher"
   [code]="Visual Studio Code" [papirus-icon-theme]="Papirus icons"
   [fonts-nunito]="Nunito font" [fonts-jetbrains-mono]="JetBrains Mono font"
   [simple-taskbar@sultech]="Simple Taskbar" [blur-my-shell@aunetx]="Blur My Shell"

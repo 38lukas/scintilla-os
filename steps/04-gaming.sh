@@ -16,6 +16,12 @@ readonly PRIME_RUN_MARKER='# managed by scintilla-os'
 # Gaming-Snaps: Discord gibt es nicht in Ubuntus Paketquellen. Der Snap aktualisiert sich selbst.
 # Rückgängig: sudo snap remove discord
 readonly GAMING_SNAPS=(discord)
+# Heroic Games Launcher (Epic, GOG, Amazon) als .deb aus den offiziellen GitHub-Releases,
+# bei jedem Lauf auf das neueste Release gebracht. Rückgängig: sudo apt remove heroic
+# Heroic liefert keine Signatur für die .deb. Geprüft wird die SHA-256-Prüfsumme, die GitHub
+# für jede Release-Datei angibt; das Vertrauen beruht damit auf HTTPS zu GitHub.
+readonly HEROIC_REPO=Heroic-Games-Launcher/HeroicGamesLauncher
+readonly HEROIC_API="https://api.github.com/repos/$HEROIC_REPO/releases/latest"
 # Wird true, wenn dieser Lauf den Nvidia-Treiber neu installiert hat (dann ist ein Neustart nötig).
 NVIDIA_DRIVER_NEW=false
 
@@ -146,4 +152,51 @@ install_gaming_snaps() {
     installing "$snap"
     sudo snap install "$snap"
   done
+}
+
+# Gibt "<version> <url> <sha256>" der amd64-.deb aus dem neuesten Heroic-Release aus, sonst nichts.
+# Ohne jq: Die JSON-Antwort wird an Kommas und Klammern in Zeilen zerlegt. In jedem Asset steht
+# "digest" vor "browser_download_url".
+heroic_latest_release() {
+  local json version
+  json=$(curl -fsSL --proto '=https' --max-time 30 "$HEROIC_API" 2>/dev/null | tr ',{}' '\n\n\n') || return 0
+  version=$(sed -nE 's/^[[:space:]]*"tag_name":[[:space:]]*"v?([^"]+)".*/\1/p' <<<"$json")
+  [[ -n "$version" ]] || return 0
+  awk -F'"' -v v="$version" '
+    $2 == "digest" { d = $4 }
+    $2 == "browser_download_url" {
+      if ($4 ~ /-linux-amd64\.deb$/ && d ~ /^sha256:[0-9a-f]{64}$/) { print v, $4, substr(d, 8); exit }
+      d = ""
+    }' <<<"$json"
+}
+
+# Installiert oder aktualisiert Heroic aus dem neuesten GitHub-Release.
+install_heroic() {
+  local current='' version url sha tmp
+  is_installed heroic && current=$(dpkg-query -W -f='${Version}' heroic)
+  read -r version url sha <<<"$(heroic_latest_release)" || true
+
+  # Nur https-Downloads aus den Releases des offiziellen Repos annehmen.
+  if [[ -z "$version" || "$url" != "https://github.com/$HEROIC_REPO/releases/download/"*-linux-amd64.deb ]]; then
+    [[ -n "$current" ]] || die "Could not get the latest Heroic release from GitHub. Check the internet connection and run the script again."
+    log "GitHub not reachable, keeping Heroic $current"
+    return
+  fi
+  if [[ -n "$current" ]] && dpkg --compare-versions "$current" ge "$version"; then
+    installed heroic
+    return
+  fi
+
+  # Herunterladen (auch Weiterleitungen nur über https), Prüfsumme vergleichen, mit apt installieren:
+  # apt zieht die Abhängigkeiten nach. Lesbar für apts Benutzer _apt, sonst warnt apt.
+  installing heroic
+  tmp=$(mktemp --suffix=.deb)
+  chmod 644 "$tmp"
+  if ! curl -fL --proto '=https' --proto-redir '=https' -o "$tmp" "$url" \
+    || [[ "$(sha256sum "$tmp" | cut -d' ' -f1)" != "$sha" ]]; then
+    rm -f "$tmp"
+    die "Heroic download failed or checksum mismatch: $url"
+  fi
+  sudo apt-get install -y "$tmp" || { rm -f "$tmp"; die "Installing Heroic failed."; }
+  rm -f "$tmp"
 }
