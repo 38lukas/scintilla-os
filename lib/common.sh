@@ -30,7 +30,7 @@ declare -rA DISPLAY_NAMES=(
   [fonts-nunito]="Nunito font" [fonts-jetbrains-mono]="JetBrains Mono font"
   [simple-taskbar@sultech]="Simple Taskbar" [blur-my-shell@aunetx]="Blur My Shell"
   [rounded-window-corners@fxgn]="Rounded Window Corners"
-  [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)" [gradia]=Gradia
+  [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)" [gradia]=Gradia [spotify]=Spotify
   [timeshift]=Timeshift [scintilla-snapshot]="Snapshot helper" [scintilla-updates]="Update overview"
 )
 

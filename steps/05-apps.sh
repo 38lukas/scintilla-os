@@ -11,8 +11,9 @@
 #   code: Visual Studio Code, veröffentlicht von Microsoft selbst. Aktualisiert sich von allein.
 #   gradia: Screenshots bearbeiten (GNOME-App): Pfeile, Text, Markierungen, Schwärzen, Hintergrund und
 #           Rahmen. Veröffentlicht vom Entwickler Alexander Vanhee selbst, nicht in Ubuntus Quellen.
+#   spotify: Musik-Streaming, veröffentlicht von Spotify selbst (verifiziert). Landet im Ordner „Unterhaltung“.
 # Rückgängig: sudo snap remove <name>
-readonly APP_SNAPS=(code:classic gradia)
+readonly APP_SNAPS=(code:classic gradia spotify)
 
 # Apps als apt-Paket aus Ubuntus eigenen Quellen.
 #   gnome-sushi: Vorschau im Dateimanager. Datei markieren und Leertaste drücken.
