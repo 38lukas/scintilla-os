@@ -3,7 +3,7 @@
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, gaming, apps, theme, entertainment
+#         bash install.sh <bereich>… nur diese Bereiche: base, snapshots, debloat, claude, gaming, apps, theme, entertainment
 #         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
@@ -16,10 +16,10 @@ set -euo pipefail
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-readonly AREAS=(base debloat claude gaming apps theme entertainment)
+readonly AREAS=(base snapshots debloat claude gaming apps theme entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [entertainment]=Entertainment
+  [base]="Base packages" [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [entertainment]=Entertainment
 )
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
@@ -42,6 +42,8 @@ SELECTED_AREAS=()
 . "$SCRIPT_DIR/steps/06-theme.sh"
 # shellcheck source=steps/07-entertainment.sh
 . "$SCRIPT_DIR/steps/07-entertainment.sh"
+# shellcheck source=steps/08-snapshots.sh
+. "$SCRIPT_DIR/steps/08-snapshots.sh"
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -62,6 +64,12 @@ selected() { contains "$1" "${SELECTED_AREAS[@]}"; }
 run_area() {
   case $1 in
     base) install_base_packages ;;
+    snapshots)
+      install_timeshift
+      configure_timeshift
+      install_snapshot_helper
+      install_apt_snapshot_hook
+      ;;
     debloat) remove_bloat ;;
     claude)
       install_claude_desktop
@@ -111,6 +119,10 @@ main() {
   # Das System wird immer geprüft. Danach laufen die gewählten Bereiche in fester Reihenfolge.
   section System
   check_system
+  # Vor jeder Änderung ein Schnappschuss, sobald der Bereich snapshots eingerichtet ist. Fehler brechen nicht ab.
+  if [[ -x "$SNAPSHOT_HELPER" ]]; then
+    sudo "$SNAPSHOT_HELPER" "before install.sh" || log "Snapshot failed, continuing without it"
+  fi
   for area in "${AREAS[@]}"; do
     if selected "$area"; then
       section "${AREA_TITLES[$area]}"

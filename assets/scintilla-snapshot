@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Scintilla OS: macht vor Systemänderungen einen Timeshift-Schnappschuss und behält nur die neuesten.
+# Wird von steps/08-snapshots.sh nach /usr/local/sbin/scintilla-snapshot installiert; @KEEP@ und
+# @MIN_MINUTES@ ersetzt der Schritt durch die Einstellungen von dort.
+# Aufruf (als root): scintilla-snapshot "<kommentar>"
+# Aufrufer (apt-Hook, install.sh) werten Fehler nur aus und brechen nie ab.
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+# So viele Schnappschüsse bleiben, ältere werden gelöscht.
+readonly KEEP=@KEEP@
+# Ist der neueste Schnappschuss jünger als das, wird keiner gemacht (z. B. bei mehreren apt-Läufen hintereinander).
+readonly MIN_MINUTES=@MIN_MINUTES@
+# Hier legt Timeshift im rsync-Modus je Schnappschuss einen Ordner <YYYY-MM-DD_HH-MM-SS> an.
+readonly SNAPSHOT_DIR=/timeshift/snapshots
+
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+log() { printf '[Scintilla] %s\n' "$*"; }
+
+# Gibt die Namen aller Schnappschüsse aus, ältester zuerst (der Name ist der Zeitstempel).
+snapshots() {
+  local dir
+  for dir in "$SNAPSHOT_DIR"/*/; do
+    [[ -d "$dir" ]] || continue
+    dir=${dir%/}
+    printf '%s\n' "${dir##*/}"
+  done
+}
+
+# Wandelt einen Namen wie 2026-12-09_14-30-00 in Sekunden seit 1970 um.
+to_epoch() { date -d "${1:0:10} ${1:11:2}:${1:14:2}:${1:17:2}" +%s 2>/dev/null; }
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+[[ $EUID -eq 0 ]] || { log "scintilla-snapshot must run as root" >&2; exit 1; }
+command -v timeshift >/dev/null || { log "timeshift is not installed, skipping snapshot" >&2; exit 1; }
+
+# Mindestabstand: neuester Schnappschuss noch frisch, dann nichts tun.
+newest=$(snapshots | tail -n 1)
+if [[ -n "$newest" ]] && newest_epoch=$(to_epoch "$newest"); then
+  if (($(date +%s) - newest_epoch < MIN_MINUTES * 60)); then
+    log "Last snapshot $newest is younger than $MIN_MINUTES minutes, skipping"
+    exit 0
+  fi
+fi
+
+log "Creating Timeshift snapshot: ${1:-scintilla}"
+timeshift --create --scripted --comments "${1:-scintilla}" || { log "Timeshift snapshot failed" >&2; exit 1; }
+
+# Älteste löschen, bis höchstens KEEP übrig sind.
+mapfile -t all < <(snapshots)
+for ((i = 0; i < ${#all[@]} - KEEP; i++)); do
+  log "Deleting old snapshot ${all[i]}"
+  timeshift --delete --snapshot "${all[i]}" --scripted || log "Could not delete snapshot ${all[i]}" >&2
+done
+exit 0

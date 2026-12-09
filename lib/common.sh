@@ -31,6 +31,7 @@ declare -rA DISPLAY_NAMES=(
   [simple-taskbar@sultech]="Simple Taskbar" [blur-my-shell@aunetx]="Blur My Shell"
   [rounded-window-corners@fxgn]="Rounded Window Corners"
   [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)" [gradia]=Gradia
+  [timeshift]=Timeshift [scintilla-snapshot]="Snapshot helper"
 )
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
