@@ -27,7 +27,9 @@ readonly BLOAT_PACKAGES=(
 )
 # Snaps, die Scintilla OS entfernt. Rückgängig: sudo snap install <snap>
 # Firefox bleibt, solange er der Standardbrowser ist (siehe Schritt 3).
-readonly BLOAT_SNAPS=(hwctl firefox)
+# snap-store ist das App-Zentrum; Apps kommen über apt und snap im Terminal, .deb-Dateien
+# mit "sudo apt install ./datei.deb".
+readonly BLOAT_SNAPS=(hwctl firefox snap-store)
 # Dienste und Timer, die nur abgeschaltet werden, weil ihr Paket an anderem hängt.
 # Rückgängig: sudo systemctl enable --now <dienst>
 readonly BLOAT_SERVICES=(cups-browsed sssd openvpn ModemManager motd-news.timer)
@@ -38,6 +40,11 @@ readonly BLOAT_USER_SERVICES=(spice-vdagent.service)
 readonly BLOAT_AUTOSTART=(
   spice-vdagent                 # siehe oben
   ubuntu-advantage-notification # Werbung für Ubuntu Pro (Teil von update-notifier, das bleibt)
+)
+# Apps, die nur aus dem App-Menü verschwinden, weil ihr Paket am Ubuntu-Metapaket hängt.
+# Die Hilfe (F1 in Apps) funktioniert weiter. Rückgängig: rm ~/.local/share/applications/<id>.desktop
+readonly BLOAT_HIDDEN_APPS=(
+  "org.gnome.Yelp|yelp %u" # Hilfe
 )
 
 # ── Schritt 3: Entschlacken ──────────────────────────────────────────────────
@@ -96,6 +103,19 @@ remove_bloat() {
     log "Disabling autostart: $name"
     mkdir -p ~/.config/autostart
     printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "$name" >"$file"
+  done
+
+  # Apps ausblenden: Eine gleichnamige Datei mit NoDisplay=true in ~/.local/share/applications
+  # überdeckt den Systemstarter. Exec bleibt, damit Hilfe-Links aus anderen Apps noch öffnen.
+  local entry id exec
+  for entry in "${BLOAT_HIDDEN_APPS[@]}"; do
+    IFS='|' read -r id exec <<<"$entry"
+    file=~/.local/share/applications/$id.desktop
+    [[ -e /usr/share/applications/$id.desktop ]] || continue
+    grep -qsx 'NoDisplay=true' "$file" && continue
+    log "Hiding app: $id"
+    mkdir -p ~/.local/share/applications
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nNoDisplay=true\n' "$id" "$exec" >"$file"
   done
 
   # Snaps entfernen. Firefox nur, wenn ein anderer Browser Standard ist,
