@@ -3,7 +3,7 @@
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, gaming, apps, theme
+#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, gaming, apps, theme, entertainment
 #         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
@@ -16,10 +16,10 @@ set -euo pipefail
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-readonly AREAS=(base debloat claude gaming apps theme)
+readonly AREAS=(base debloat claude gaming apps theme entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme
+  [base]="Base packages" [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [entertainment]=Entertainment
 )
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
@@ -40,6 +40,8 @@ SELECTED_AREAS=()
 . "$SCRIPT_DIR/steps/05-apps.sh"
 # shellcheck source=steps/06-theme.sh
 . "$SCRIPT_DIR/steps/06-theme.sh"
+# shellcheck source=steps/07-entertainment.sh
+. "$SCRIPT_DIR/steps/07-entertainment.sh"
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -76,8 +78,11 @@ run_area() {
     apps)
       install_app_packages
       install_app_snaps
+      apply_app_shortcuts
+      set_app_folders
       ;;
     theme) apply_theme ;;
+    entertainment) install_web_apps ;;
   esac
 }
 

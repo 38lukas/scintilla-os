@@ -30,7 +30,7 @@ declare -rA DISPLAY_NAMES=(
   [fonts-nunito]="Nunito font" [fonts-jetbrains-mono]="JetBrains Mono font"
   [simple-taskbar@sultech]="Simple Taskbar" [blur-my-shell@aunetx]="Blur My Shell"
   [burn-my-windows@schneegans.github.com]="Burn My Windows" [rounded-window-corners@fxgn]="Rounded Window Corners"
-  [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)"
+  [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)" [gradia]=Gradia
 )
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
