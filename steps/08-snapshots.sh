@@ -18,22 +18,6 @@ readonly SNAPSHOT_HELPER_SRC="$SCRIPT_DIR/assets/scintilla-snapshot"
 readonly SNAPSHOT_HELPER=/usr/local/sbin/scintilla-snapshot
 readonly SNAPSHOT_APT_HOOK=/etc/apt/apt.conf.d/80-scintilla-snapshot
 
-# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
-
-# Installiert Inhalt von stdin als Systemdatei (Ziel, Rechte), nur wenn er abweicht. Name für die Ausgabe: $3.
-install_if_changed() {
-  local dest=$1 mode=$2 name=$3 tmp
-  tmp=$(mktemp)
-  cat >"$tmp"
-  if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
-    installed "$name"
-  else
-    installing "$name"
-    sudo install -D -m "$mode" "$tmp" "$dest"
-  fi
-  rm -f "$tmp"
-}
-
 # ── Schritt 10: Schnappschüsse einrichten ────────────────────────────────────
 
 # Installiert Timeshift aus Ubuntus Paketquellen, wenn es fehlt.

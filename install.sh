@@ -88,6 +88,7 @@ run_area() {
       install_app_snaps
       apply_app_shortcuts
       set_app_folders
+      install_updates_helper
       ;;
     theme) apply_theme ;;
     entertainment) install_web_apps ;;

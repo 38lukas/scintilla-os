@@ -44,6 +44,11 @@ readonly APP_FOLDERS=(
 )
 readonly FOLDERS_SCHEMA=org.gnome.desktop.app-folders
 
+# Befehl scintilla-updates: zeigt vor einem Upgrade, welche apt-Updates anstehen (Vorlage im Repo).
+# Rückgängig: sudo rm /usr/local/bin/scintilla-updates
+readonly UPDATES_HELPER_SRC="$SCRIPT_DIR/assets/scintilla-updates"
+readonly UPDATES_HELPER=/usr/local/bin/scintilla-updates
+
 # ── Schritt 7: Apps installieren ─────────────────────────────────────────────
 
 # Installiert die App-Pakete, die noch fehlen.
@@ -115,4 +120,11 @@ set_app_folders() {
     names+=("${title:-$id}")
   done
   applied "App folders: $(IFS=','; printf '%s' "${names[*]}" | sed 's/,/, /g')"
+}
+
+# ── Schritt 7.2: Updates prüfen ──────────────────────────────────────────────
+
+# Installiert den Befehl scintilla-updates (aktualisiert ihn, wenn er abweicht).
+install_updates_helper() {
+  install_if_changed "$UPDATES_HELPER" 755 scintilla-updates <"$UPDATES_HELPER_SRC"
 }

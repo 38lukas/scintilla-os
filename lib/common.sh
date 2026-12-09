@@ -31,7 +31,7 @@ declare -rA DISPLAY_NAMES=(
   [simple-taskbar@sultech]="Simple Taskbar" [blur-my-shell@aunetx]="Blur My Shell"
   [rounded-window-corners@fxgn]="Rounded Window Corners"
   [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)" [gradia]=Gradia
-  [timeshift]=Timeshift [scintilla-snapshot]="Snapshot helper"
+  [timeshift]=Timeshift [scintilla-snapshot]="Snapshot helper" [scintilla-updates]="Update overview"
 )
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
@@ -123,6 +123,20 @@ list_write() {
   else
     gsettings set "$schema" "$key" '@as []'
   fi
+}
+
+# Installiert Inhalt von stdin als Systemdatei (Ziel, Rechte), nur wenn er abweicht. Name für die Ausgabe: $3.
+install_if_changed() {
+  local dest=$1 mode=$2 name=$3 tmp
+  tmp=$(mktemp)
+  cat >"$tmp"
+  if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
+    installed "$name"
+  else
+    installing "$name"
+    sudo install -D -m "$mode" "$tmp" "$dest"
+  fi
+  rm -f "$tmp"
 }
 
 # Wahr, wenn das Paket vollständig installiert ist.

@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Scintilla OS: fasst vor einem Upgrade zusammen, welche apt-Updates anstehen. Ändert nichts am System,
+# außer die Paketlisten aufzufrischen, wenn sie älter als eine Stunde sind (sudo apt-get update).
+# Wird von steps/05-apps.sh nach /usr/local/bin/scintilla-updates installiert.
+# Aufruf (als normaler Benutzer): scintilla-updates
+set -euo pipefail
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+# Paketlisten, die älter sind, werden vorher aufgefrischt.
+readonly MAX_AGE_MINUTES=60
+# Zeitstempel des letzten erfolgreichen apt-get update; fehlt er, zählt der Ordner der Paketlisten.
+readonly UPDATE_STAMP=/var/lib/apt/periodic/update-success-stamp
+readonly LISTS_DIR=/var/lib/apt/lists
+
+# Farben wie in lib/common.sh, nur im Terminal.
+if [[ -t 1 ]]; then
+  readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
+  readonly C_YELLOW=$'\033[1;38;2;232;184;109m' C_RED=$'\033[1;38;2;224;108;117m'
+  readonly C_DIM=$'\033[38;2;107;101;96m' C_RESET=$'\033[0m'
+else
+  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_RESET=''
+fi
+
+# Englische apt-Ausgabe, damit das Auslesen unabhängig von der Systemsprache klappt.
+export LC_ALL=C
+
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+log() { printf '%s[Scintilla]%s %s\n' "$C_ORANGE" "$C_RESET" "$*"; }
+
+# Überschrift einer Gruppe, z. B.: Security (3)
+heading() { printf '\n%s%s%s %s(%s)%s\n' "$2" "$1" "$C_RESET" "$C_DIM" "$3" "$C_RESET"; }
+
+# Folge-Info für wichtige Pakete; leer, wenn das Paket nicht wichtig ist.
+impact_of() {
+  case $1 in
+    linux-image* | linux-generic* | linux-modules* | nvidia*) echo "reboot needed" ;;
+    grub* | shim*) echo "bootloader changes" ;;
+    gnome-shell* | mutter* | libmutter*) echo "log out and back in" ;;
+    systemd | libc6 | dbus) echo "reboot recommended" ;;
+  esac
+}
+
+# Kurzbeschreibung eines Pakets (installiert oder aus den Paketlisten).
+summary_of() {
+  dpkg-query -W -f='${binary:Summary}' "$1" 2>/dev/null \
+    || apt-cache show --no-all-versions "$1" 2>/dev/null | sed -n 's/^Description\(-en\)\?: //p' | head -n 1
+}
+
+# Gibt eine Liste von Paketen aus, alphabetisch: Name, alte → neue Version, Spalten ausgerichtet.
+print_packages() {
+  local line name old new width=0 lines
+  mapfile -t lines < <(printf '%s\n' "$@" | sort)
+  for line in "${lines[@]}"; do
+    name=${line%%|*}
+    if ((${#name} > width)); then width=${#name}; fi
+  done
+  for line in "${lines[@]}"; do
+    IFS='|' read -r name old new <<<"$line"
+    printf '  %-*s  %s%s → %s%s\n' "$width" "$name" "$C_DIM" "$old" "$new" "$C_RESET"
+  done
+}
+
+# Gibt nur die Paketnamen aus, alphabetisch und auf Terminalbreite umbrochen (für lange Gruppen).
+print_names() {
+  printf '%s\n' "${@%%|*}" | sort | paste -sd ' ' | fold -s -w "$(($(tput cols 2>/dev/null || echo 100) - 2))" | sed 's/^/  /'
+}
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+# Schritt 1: Paketlisten nur auffrischen, wenn sie zu alt sind.
+stamp=$UPDATE_STAMP
+[[ -e "$stamp" ]] || stamp=$LISTS_DIR
+age=$(($(date +%s) - $(stat -c %Y "$stamp")))
+if ((age > MAX_AGE_MINUTES * 60)); then
+  log "Package lists are older than $MAX_AGE_MINUTES minutes, refreshing (sudo apt-get update)"
+  sudo apt-get update -qq || log "apt-get update failed, showing updates from the old package lists" >&2
+fi
+
+# Schritt 2: Simulation des Upgrades. Sie zeigt genau, was "sudo apt full-upgrade" täte, und braucht kein root.
+# Zeilen: "Inst name [alt] (neu Herkunft/suite [arch])" für Updates und neue Pakete, "Remv name [alt]" für entfernte.
+simulation=$(apt-get -s full-upgrade 2>/dev/null) || { log "apt-get simulation failed" >&2; exit 1; }
+
+security=() fixes=() third=() new=() removed=() important=()
+inst_re='^Inst ([^ ]+) (\[([^]]*)\] )?\(([^ ]+) (.*) \[[^]]*\]\)'
+while IFS= read -r line; do
+  if [[ "$line" =~ $inst_re ]]; then
+    name=${BASH_REMATCH[1]} old=${BASH_REMATCH[3]} ver=${BASH_REMATCH[4]} origins=${BASH_REMATCH[5]}
+    if [[ -z "${BASH_REMATCH[2]}" ]]; then
+      new+=("$name")
+      continue
+    fi
+    entry="$name|$old|$ver"
+    # Gruppe nach der Suite; ein Paket kann in mehreren stehen ("…-updates, …-security"), Security gewinnt.
+    if [[ "$origins" =~ -security(,|$) ]]; then
+      security+=("$entry")
+    elif [[ "$origins" =~ -updates(,|$) ]]; then
+      fixes+=("$entry")
+    else
+      third+=("$entry")
+    fi
+    [[ -z "$(impact_of "$name")" ]] || important+=("$name")
+  elif [[ "$line" =~ ^Remv\ ([^ ]+) ]]; then
+    removed+=("${BASH_REMATCH[1]}")
+  fi
+done <<<"$simulation"
+
+# Von Ubuntu schrittweise verteilte Updates (Phasing): stehen an, werden aber noch nicht installiert.
+mapfile -t deferred < <(awk '/deferred due to phasing:/ {p = 1; next} p && /^  / {for (i = 1; i <= NF; i++) print $i; next} {p = 0}' <<<"$simulation")
+
+# Schritt 5: nichts zu tun.
+if ((${#security[@]} + ${#fixes[@]} + ${#third[@]} + ${#new[@]} + ${#removed[@]} == 0)); then
+  log "System is up to date."
+  ((${#deferred[@]} == 0)) || log "${#deferred[@]} phased updates are not offered yet: ${deferred[*]}"
+  exit 0
+fi
+
+# Schritt 2: Updates nach Gruppen.
+log "Pending updates: $((${#security[@]} + ${#fixes[@]} + ${#third[@]}))"
+if ((${#security[@]})); then heading Security "$C_RED" ${#security[@]}; print_packages "${security[@]}"; fi
+# Fehlerbehebungen sind meist sehr viele: nur die Namen, damit die Übersicht auf einen Bildschirm passt.
+if ((${#fixes[@]})); then heading "Bug fixes" "$C_GREEN" ${#fixes[@]}; print_names "${fixes[@]}"; fi
+if ((${#third[@]})); then heading Third-party "$C_YELLOW" ${#third[@]}; print_packages "${third[@]}"; fi
+
+# Schritt 3: wichtige Pakete mit Folge und Kurzbeschreibung.
+if ((${#important[@]})); then
+  heading Important "$C_ORANGE" ${#important[@]}
+  for name in "${important[@]}"; do
+    printf '  %s  %s%s%s  %s%s%s\n' "$name" "$C_YELLOW" "$(impact_of "$name")" "$C_RESET" "$C_DIM" "$(summary_of "$name")" "$C_RESET"
+  done
+fi
+
+# Schritt 4: neue und entfernte Pakete, Download-Größe (Summe der Größen aus --print-uris, schon geladene fehlen dort).
+printf '\n'
+((${#new[@]} == 0)) || log "New packages: ${new[*]}"
+((${#removed[@]} == 0)) || log "${C_RED}Removed packages:${C_RESET} ${removed[*]}"
+((${#deferred[@]} == 0)) || log "Phased, not offered yet: ${deferred[*]}"
+bytes=$(apt-get -qq --print-uris full-upgrade 2>/dev/null | awk '{s += $3} END {print s + 0}')
+log "Download size: $(numfmt --to=iec --suffix=B "$bytes")"
+
+# Schritt 6: Befehl zum Installieren.
+log "Install with: ${C_GREEN}sudo apt full-upgrade${C_RESET}"
