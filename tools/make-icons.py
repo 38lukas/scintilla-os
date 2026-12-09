@@ -34,6 +34,10 @@ def spark(full):
 open(f'{out}/scintilla.svg', 'w').write(
     f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 190 644 644" width="256" height="256">\n  {spark(True)}\n</svg>\n')
 
+# Startknopf der Taskleiste: nur der Funke, in der kräftigeren Icon-Variante (bleibt bei 20 px lesbar).
+open(f'{out}/scintilla-start.svg', 'w').write(
+    f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 190 644 644" width="256" height="256">\n  {spark(False)}\n</svg>\n')
+
 tile = f'<rect x="6" y="6" width="116" height="116" rx="28" fill="{TILE}" stroke="{RIM}" stroke-width="2"/>'
 badge = f'<circle cx="96" cy="96" r="23" fill="{O}" stroke="{TILE}" stroke-width="5"/>'
 glyph = {

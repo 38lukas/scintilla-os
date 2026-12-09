@@ -175,6 +175,14 @@ remove_marked_block() {
   sed -i "/^$begin\$/,/^$end\$/d" "$file"
 }
 
+# Setzt eine Einstellung der Erweiterung Simple Taskbar (Schlüssel, Wert). Ihr Schema liegt im Erweiterungsordner,
+# nicht im System; fehlt die Erweiterung, passiert nichts.
+readonly TASKBAR_SCHEMA_DIR="$HOME/.local/share/gnome-shell/extensions/simple-taskbar@sultech/schemas"
+taskbar_set() {
+  [[ -f "$TASKBAR_SCHEMA_DIR/gschemas.compiled" ]] || return 0
+  GSETTINGS_SCHEMA_DIR="$TASKBAR_SCHEMA_DIR" gsettings set org.gnome.shell.extensions.simple-taskbar "$1" "$2"
+}
+
 # Wahr, wenn das Paket vollständig installiert ist.
 is_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
 

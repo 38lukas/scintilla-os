@@ -3,7 +3,7 @@
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, snapshots, debloat, claude, gaming, apps, theme, entertainment
+#         bash install.sh <bereich>… nur diese Bereiche: base, snapshots, debloat, claude, gaming, apps, theme, icons, entertainment
 #         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
@@ -16,10 +16,10 @@ set -euo pipefail
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-readonly AREAS=(base snapshots debloat claude gaming apps theme entertainment)
+readonly AREAS=(base snapshots debloat claude gaming apps theme icons entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [entertainment]=Entertainment
+  [base]="Base packages" [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [icons]=Icons [entertainment]=Entertainment
 )
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
@@ -44,6 +44,8 @@ SELECTED_AREAS=()
 . "$SCRIPT_DIR/steps/07-entertainment.sh"
 # shellcheck source=steps/08-snapshots.sh
 . "$SCRIPT_DIR/steps/08-snapshots.sh"
+# shellcheck source=steps/09-icons.sh
+. "$SCRIPT_DIR/steps/09-icons.sh"
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -94,6 +96,11 @@ run_area() {
       install_install_launcher
       ;;
     theme) apply_theme ;;
+    icons)
+      apply_app_icons
+      apply_start_icon
+      apply_folder_color
+      ;;
     entertainment) install_web_apps ;;
   esac
 }

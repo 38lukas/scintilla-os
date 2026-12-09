@@ -175,10 +175,52 @@ test_marked_block() {
   check "marked block: missing end keeps file" "1 mine1|# >>> B >>>|old|mine2|" "$? $(tr '\n' '|' <"$f")"
 }
 
+# ── Schritt 5: Eigene Icons für System-Apps ──────────────────────────────────
+
+test_app_icons() {
+  local home="$TMP/home" apps="$TMP/launchers" src="$TMP/icon-src" out
+  mkdir -p "$apps" "$src"
+  printf '[Desktop Entry]\nName=Settings\nIcon=org.gnome.Settings\nExec=gnome-control-center\n' >"$apps/org.gnome.Settings.desktop"
+  printf 'PNG' >"$src/org.gnome.Settings.png"
+  printf 'PNG' >"$src/not.installed.png"
+  sed -e "s|^readonly APP_LAUNCHER_DIRS=.*|readonly APP_LAUNCHER_DIRS=($apps)|" \
+    -e "s|^readonly APP_ICON_SRC_DIR=.*|readonly APP_ICON_SRC_DIR=$src|" "$ROOT/steps/09-icons.sh" >"$TMP/09-icons.sh"
+  out=$(HOME="$home" bash -c '. "$1"; . "$2"; apply_app_icons; apply_app_icons' _ "$ROOT/lib/common.sh" "$TMP/09-icons.sh" 2>&1)
+  check "icons: launcher points to own icon" "Icon=$home/.local/share/icons/scintilla/org.gnome.Settings.png" \
+    "$(grep '^Icon=' "$home/.local/share/applications/org.gnome.Settings.desktop" 2>/dev/null)"
+  check "icons: icon copied" PNG "$(cat "$home/.local/share/icons/scintilla/org.gnome.Settings.png" 2>/dev/null)"
+  check "icons: missing app skipped" false "$([[ -e "$home/.local/share/applications/not.installed.desktop" ]] && echo true || echo false)"
+  check "icons: second run unchanged" 1 "$(grep -c 'Installed.*Icon: org.gnome.Settings' <<<"$out")"
+}
+
+# ── Schritt 6: Ordnerfarbe ───────────────────────────────────────────────────
+
+test_folder_color() {
+  local src="$TMP/papirus" home="$TMP/home-folders" out
+  mkdir -p "$src/48x48/places"
+  printf '<svg fill="#5294e2" stroke="#4877B1"/>' >"$src/48x48/places/folder-blue.svg"
+  printf '<svg fill="#ee923a"/>' >"$src/48x48/places/folder-orange.svg"
+  ln -s folder-blue.svg "$src/48x48/places/folder.svg"
+  ln -s folder.svg "$src/48x48/places/inode-directory.svg"
+  ln -s folder-orange.svg "$src/48x48/places/folder-other.svg"
+  ln -s 48x48 "$src/48x48@2x"
+  ln -s 16x16 "$src/16x16@2x"
+  sed -e "s|^readonly PAPIRUS_SRC=.*|readonly PAPIRUS_SRC=$src|" "$ROOT/steps/09-icons.sh" >"$TMP/09-folders.sh"
+  out=$(HOME="$home" bash -c '. "$1"; . "$2"; apply_folder_color; apply_folder_color' _ "$ROOT/lib/common.sh" "$TMP/09-folders.sh" 2>&1)
+  local o="$home/.local/share/icons/Papirus-Dark"
+  check "folders: blue folder recolored" '<svg fill="#D97757" stroke="#B5603F"/>' "$(cat "$o/48x48/places/folder.svg" 2>/dev/null)"
+  check "folders: link chain recolored" '<svg fill="#D97757" stroke="#B5603F"/>' "$(cat "$o/48x48/places/inode-directory.svg" 2>/dev/null)"
+  check "folders: other colors untouched" false "$([[ -e "$o/48x48/places/folder-other.svg" ]] && echo true || echo false)"
+  check "folders: @2x stays a link" 48x48 "$(readlink "$o/48x48@2x")"
+  check "folders: second run unchanged" 1 "$(grep -c 'Installed.*Folder color' <<<"$out")"
+}
+
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 test_heroic
 test_updates
 test_snapshot
 test_marked_block
+test_app_icons
+test_folder_color
 exit "$failed"

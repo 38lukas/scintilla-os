@@ -38,13 +38,15 @@ bash install.sh
 
 Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
 
-Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Mehrere gehen auch (`bash install.sh claude theme`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst. Bereiche: `base` (Grundpakete), `snapshots` (Timeshift, Schnappschüsse vor apt und `install.sh`), `debloat` (Entschlacken), `claude` (Desktop-App, Claude Code, Tastenkürzel, Taskleiste, Dateimanager), `gaming` (32 Bit, Nvidia, Steam, Heroic, MangoHud, `prime-run`, Discord), `apps` (VS Code, Datei-Vorschau, Screenshots, App-Ordner), `theme` (Look), `entertainment` (Crunchyroll und Netflix als Web-Apps).
+Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Mehrere gehen auch (`bash install.sh claude theme`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst. Bereiche: `base` (Grundpakete), `snapshots` (Timeshift, Schnappschüsse vor apt und `install.sh`), `debloat` (Entschlacken), `claude` (Desktop-App, Claude Code, Tastenkürzel, Taskleiste, Dateimanager), `gaming` (32 Bit, Nvidia, Steam, Heroic, MangoHud, `prime-run`, Discord), `apps` (VS Code, Datei-Vorschau, Screenshots, App-Ordner), `theme` (Look), `icons` (eigene Icons für System-Apps, siehe unten), `entertainment` (Crunchyroll und Netflix als Web-Apps).
 
-Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `08-snapshots.sh`, der Look steht in `06-theme.sh`).
+Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `09-icons.sh`, der Look steht in `06-theme.sh`).
 
 Tests: `bash tests/run.sh` prüft ohne Systemänderung die Heroic-Release-Abfrage, die Auswertung von `scintilla-updates` und das Aufräumen der Schnappschüsse (mit Attrappen für curl, apt-get, sudo und timeshift, Daten in `tests/fixtures/`).
 
 ## Schnappschüsse
+
+Der Bereich `icons` (`steps/09-icons.sh`) ersetzt Icons von System-Apps: Für jede Datei `assets/icons/apps/<App-Kennung>.png` (z. B. `org.gnome.Settings.png` für „Einstellungen“) legt er eine Kopie des Starters in `~/.local/share/applications/` an, die auf das eigene Icon zeigt. Die Kopie entsteht bei jedem Lauf neu aus dem Original. Außerdem zeigt der Startknopf der Taskleiste den Scintilla-Funken statt des GNOME-Fußes. Der Bereich `theme` blendet den Aktivitäten-Knopf daneben aus. Ordner im Dateimanager werden Scintilla-Orange statt Papirus-Blau (Überlagerung in `~/.local/share/icons/Papirus-Dark`, löschen macht sie wieder blau). Sichtbar nach Ab- und Anmelden. Rückgängig: die Kopie löschen.
 
 Der Bereich `snapshots` (`steps/08-snapshots.sh`) installiert Timeshift (rsync-Modus) und macht automatisch einen Schnappschuss des Systems vor jedem apt-Lauf und vor jedem Lauf von `install.sh`. Gesichert wird das System, nicht `/home`. Die Schnappschüsse liegen in `/timeshift/snapshots/` auf der Root-Partition. Es bleiben die 3 neuesten, höchstens einer pro Stunde (Einstellungen oben in `steps/08-snapshots.sh`). Selbst in der Timeshift-App angelegte Schnappschüsse löscht das Skript nie. Eine vorhandene Timeshift-Konfiguration bleibt unangetastet.
 

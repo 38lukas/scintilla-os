@@ -373,6 +373,8 @@ apply_extensions() {
     list_add "$SHELL_SCHEMA" enabled-extensions "$ext"
   done
   list_add "$SHELL_SCHEMA" disabled-extensions "$UBUNTU_DOCK_EXT"
+  # Den Aktivitäten-Knopf (Arbeitsflächen-Anzeige neben dem Startknopf) ausblenden. Super öffnet die Übersicht weiter.
+  taskbar_set activities-button-visible false
 }
 
 # ── Schritt 8.7: Mauszeiger ──────────────────────────────────────────────────
