@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Scintilla OS: startet install.sh aus dem Repo (App "Scintilla Install"), vorher auf Wunsch git pull.
+# Aufruf: scintilla-install [bereich …]
+set -uo pipefail
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+# Repo-Ordner von Scintilla OS; steps/05-apps.sh ersetzt den Platzhalter beim Installieren.
+readonly REPO="@REPO@"
+
+if [[ -t 1 ]]; then
+  readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+else
+  readonly C_ORANGE='' C_BOLD='' C_RESET=''
+fi
+
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+# Stellt eine Frage und legt die Antwort in $answer ab (Frage, Tasten; leer: nur Enter).
+ask() {
+  printf '%s[?]%s %s%s%s%s ' "$C_ORANGE" "$C_RESET" "$C_BOLD" "$1" "$C_RESET" "${2:+ [$2]}"
+  answer=""
+  read -r answer || true
+  [[ -t 0 ]] || printf '%s\n' "$answer"
+}
+
+# Gibt aus, wie viele Commits das Repo hinter GitHub liegt (0 ohne Netz oder Upstream).
+commits_behind() {
+  GIT_TERMINAL_PROMPT=0 timeout 10 git -C "$REPO" fetch -q >/dev/null 2>&1 \
+    && git -C "$REPO" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0
+}
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+# Fenster erst auf Enter schließen, auch bei Fehlern, damit die Meldungen lesbar bleiben.
+trap 'ask "Press Enter to close." ""' EXIT
+
+if [[ ! -f "$REPO/install.sh" ]]; then
+  echo "Scintilla OS repository not found: $REPO. Run 'bash install.sh apps' from its new location." >&2
+  exit 1
+fi
+
+behind=$(commits_behind)
+if ((behind > 0)); then
+  ask "$behind new commit$( ((behind == 1)) || echo s) on GitHub. Pull before installing?" y/N
+  # Nur Fast-Forward: Bei eigenen Commits oder Änderungen bricht git ab, verworfen wird nie etwas.
+  if [[ "${answer,,}" == [yj]* ]] && ! git -C "$REPO" pull --ff-only; then
+    echo "git pull failed (local commits or changes in $REPO?). Nothing was discarded, installing the current version." >&2
+  fi
+fi
+
+bash "$REPO/install.sh" "$@"

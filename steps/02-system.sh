@@ -13,7 +13,7 @@ readonly GRUB_DEFAULTS=/etc/default/grub
 readonly GRUB_CFG=/boot/grub/grub.cfg
 readonly GRUB_TOP_KERNEL='"/boot/vmlinuz-linux-zen"'
 
-readonly FIRMWARE_PACKAGES=(intel-ucode linux-firmware sof-firmware)
+readonly FIRMWARE_PACKAGES=(intel-ucode linux-firmware sof-firmware wireless-regdb)
 
 readonly INTEL_GPU_PACKAGES=(mesa lib32-mesa vulkan-intel lib32-vulkan-intel intel-media-driver)
 
@@ -44,7 +44,7 @@ has_gpu() {
   local dev
   for dev in "${2:-/sys/bus/pci/devices}"/*; do
     [[ -r "$dev/vendor" && -r "$dev/class" ]] || continue
-    [[ "$(<"$dev/vendor")" == "0x$1" && "$(<"$dev/class")" == 0x030[02]* ]] && return 0
+    [[ "$(<"$dev/vendor")" == "0x$1" && "$(<"$dev/class")" == 0x03* ]] && return 0
   done
   return 1
 }
@@ -216,7 +216,25 @@ install_desktop_services() {
 # Installiert die Schriften.
 install_fonts() { install_packages "${FONT_PACKAGES[@]}"; }
 
-# ── Schritt 3.12: GRUB-Menü neu erzeugen ─────────────────────────────────────
+# ── Schritt 3.12: btrfs-Kompression einschalten ──────────────────────────────
+
+# Hängt compress=zstd:1 an alle btrfs-Einträge der fstab an, die noch keine Kompression haben.
+enable_btrfs_compression() {
+  local fstab=${1:-/etc/fstab}
+  if ! awk '$1 !~ /^#/ && $3 == "btrfs" {f=1} END {exit !f}' "$fstab"; then
+    log "No btrfs entries in $fstab, skipping compression"
+    return
+  fi
+  if ! awk '$1 !~ /^#/ && $3 == "btrfs" && $4 !~ /compress/ {f=1} END {exit !f}' "$fstab"; then
+    installed "btrfs compression"
+    return
+  fi
+  sudo sed -i -E '/^[^#[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+btrfs[[:space:]]/ { /compress/! s/([[:space:]]btrfs[[:space:]]+)([^[:space:]]+)/\1\2,compress=zstd:1/ }' "$fstab"
+  SYSTEM_REBOOT_NEEDED=1
+  applied "btrfs compression (zstd:1, new files only)"
+}
+
+# ── Schritt 3.13: GRUB-Menü neu erzeugen ─────────────────────────────────────
 
 # Erzeugt grub.cfg neu, wenn sich etwas geändert hat.
 update_grub() {

@@ -1,0 +1,22 @@
+{
+  "Devices" : [
+    {
+      "Name" : "System Firmware",
+      "DeviceId" : "362301da643102b9f38477387e2193e57abaa590",
+      "Version" : "FB05",
+      "VersionFormat" : "plain",
+      "Releases" : [
+        {
+          "AppstreamId" : "com.gigabyte.a16.firmware",
+          "Name" : "A16 System Update",
+          "Version" : "FB07",
+          "Size" : 33554432
+        },
+        {
+          "Name" : "A16 System Update",
+          "Version" : "FB06"
+        }
+      ]
+    }
+  ]
+}

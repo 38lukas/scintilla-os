@@ -22,7 +22,7 @@ declare -rA DISPLAY_NAMES=(
   [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
   [google-chrome]="Google Chrome" [kwallet]=KWallet [xdg-desktop-portal-kde]="KDE desktop portal" [discover]=Discover
   [linux-zen]="Zen kernel" [linux-zen-headers]="Zen kernel headers" [linux-headers]="Kernel headers"
-  [intel-ucode]="Intel microcode" [linux-firmware]="Device firmware" [sof-firmware]="Sound firmware"
+  [intel-ucode]="Intel microcode" [linux-firmware]="Device firmware" [sof-firmware]="Sound firmware" [wireless-regdb]="WiFi region rules"
   [mesa]=Mesa [lib32-mesa]="Mesa (32-bit)" [vulkan-intel]="Vulkan for Intel" [lib32-vulkan-intel]="Vulkan for Intel (32-bit)"
   [intel-media-driver]="Intel video acceleration" [nvidia-open-dkms]="Nvidia driver (open, DKMS)"
   [nvidia-utils]="Nvidia libraries" [lib32-nvidia-utils]="Nvidia libraries (32-bit)" [nvidia-settings]="Nvidia settings"
@@ -32,7 +32,10 @@ declare -rA DISPLAY_NAMES=(
   [noto-fonts-cjk]="Noto CJK fonts" [steam]=Steam [discord]=Discord
   [visual-studio-code-bin]="Visual Studio Code" [gamemode]=GameMode [lib32-gamemode]="GameMode (32-bit)"
   [mangohud]=MangoHud [lib32-mangohud]="MangoHud (32-bit)" [heroic-games-launcher-bin]="Heroic Games Launcher"
+  [pacman-contrib]="pacman tools (checkupdates, paccache)"
 )
+
+readonly USER_ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -111,6 +114,20 @@ write_if_changed() {
   installing "$name"
   mkdir -p "${dest%/*}"
   printf '%s\n' "$content" >"$dest"
+}
+
+# Installiert stdin als Systemdatei (Ziel, Rechte, Name), nur wenn der Inhalt abweicht.
+install_if_changed() {
+  local dest=$1 mode=$2 name=$3 tmp
+  tmp=$(mktemp)
+  cat >"$tmp"
+  if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
+    installed "$name"
+  else
+    installing "$name"
+    sudo install -D -m "$mode" "$tmp" "$dest"
+  fi
+  rm -f "$tmp"
 }
 
 # Setzt KEY=VALUE in einer Systemdatei und merkt sich in CONF_CHANGED, ob sie geändert wurde.

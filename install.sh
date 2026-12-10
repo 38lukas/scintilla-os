@@ -58,6 +58,7 @@ run_area() {
       setup_os_prober
       install_desktop_services
       install_fonts
+      enable_btrfs_compression
       update_grub
       ;;
     debloat) remove_bloat ;;
@@ -70,6 +71,7 @@ run_area() {
       install_aur_apps
       install_app_packages
       install_web_apps
+      install_scintilla_apps
       ;;
     gaming)
       install_gaming_packages
