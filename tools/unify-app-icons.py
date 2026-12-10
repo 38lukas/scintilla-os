@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Scintilla OS: gibt allen Icons in assets/icons/apps exakt dieselbe Kachel.
 # Löst das farbige Symbol aus dem Bild (z. B. einem orangen Gemini-Entwurf), färbt es auf den Akzent um und setzt es
-# auf eine neu gezeichnete Kachel, wie bei den Scintilla-Apps (tools/make-icons.py). Schatten und Hintergrund des Entwurfs fallen weg.
+# auf eine neu gezeichnete Kachel. Schatten und Hintergrund des Entwurfs fallen weg.
 # Aufruf: python3 -I tools/unify-app-icons.py [ordner]   (überschreibt die PNGs; mehrfach ausführbar)
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 SIZE, SS = 512, 4                                    # Ausgabegröße, Überabtastung für glatte Kanten
 TILE, RIM, BASE = (30, 28, 27), (51, 48, 45), (18, 17, 16)  # SURFACE, OVERLAY, BASE aus steps/07-theme.sh
 ACCENT = (226, 121, 78)                                    # ACCENT aus steps/07-theme.sh
-# Kachel wie in make-icons.py (128er Raster: x 6, Breite 116, Radius 28, Rand 2), auf 512 hochgerechnet.
+# Kachel im 128er Raster (x 6, Breite 116, Radius 28, Rand 2), auf 512 hochgerechnet.
 X0, W, R, STROKE = 24, 464, 112, 8
 # Außenkante der Kachel samt Rand: darauf wird die Außenkante des Entwurfs abgebildet (so bleibt ein zweiter Lauf gleich).
 OUT0, OUTW = X0 - STROKE // 2, W + STROKE

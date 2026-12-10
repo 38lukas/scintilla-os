@@ -32,7 +32,7 @@ declare -rA DISPLAY_NAMES=(
   [noto-fonts-cjk]="Noto CJK fonts" [steam]=Steam [discord]=Discord
   [visual-studio-code-bin]="Visual Studio Code" [gamemode]=GameMode [lib32-gamemode]="GameMode (32-bit)"
   [mangohud]=MangoHud [lib32-mangohud]="MangoHud (32-bit)" [heroic-games-launcher-bin]="Heroic Games Launcher"
-  [pacman-contrib]="pacman tools (checkupdates, paccache)"
+  [pacman-contrib]="pacman tools (checkupdates, paccache)" [pyside6]="PySide6 (Qt for Python)" [python-psutil]="psutil (system stats)"
   [snapper]=Snapper [snap-pac]="snap-pac (snapshots around pacman)" [grub-btrfs]="grub-btrfs (snapshots in the GRUB menu)"
   [inotify-tools]="inotify-tools (for grub-btrfsd)"
   [ttf-nunito]="Nunito font" [ttf-jetbrains-mono]="JetBrains Mono font" [fastfetch]=fastfetch

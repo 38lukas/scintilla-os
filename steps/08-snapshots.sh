@@ -240,12 +240,11 @@ snapshot_before_install() {
   fi
 }
 
-# ── Schritt 10.5: Befehl und App "Scintilla Snapshot" ────────────────────────
+# ── Schritt 10.5: Befehl scintilla-snapshot ──────────────────────────────────
 
-# Installiert den Befehl scintilla-snapshot und die App "Scintilla Snapshot".
+# Installiert den Befehl scintilla-snapshot (Scintilla Orbit ruft ihn auf).
 install_snapshot_app() {
   install_if_changed "$SCINTILLA_BIN_DIR/scintilla-snapshot" 755 scintilla-snapshot <"$SCRIPT_DIR/bin/scintilla-snapshot"
-  install_scintilla_launcher scintilla-snapshot "Scintilla Snapshot" "Take a snapshot of the system now" "--app create"
 }
 
 # ── Ablauf ───────────────────────────────────────────────────────────────────

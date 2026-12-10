@@ -24,6 +24,18 @@ readonly SCINTILLA_COMMANDS=(scintilla-doctor scintilla-updates scintilla-instal
 
 readonly SCINTILLA_BIN_DIR=/usr/local/bin
 
+# Scintilla Orbit (eigenes Repo) ersetzt die alten App-Einträge; die Befehle oben ruft es auf.
+readonly ORBIT_PACKAGES=(pyside6 python-psutil)
+readonly ORBIT_REPO_URL=https://github.com/38lukas/scintilla-orbit.git
+readonly ORBIT_DIR="$HOME/code/scintilla-orbit"
+# ~/.local/bin liegt nicht immer im PATH, daher ein kleiner Starter in /usr/local/bin.
+readonly ORBIT_WRAPPER='#!/bin/sh
+# Scintilla OS: startet Scintilla Orbit des jeweiligen Benutzers (installiert von bash install.sh apps).
+exec "$HOME/.local/bin/scintilla-orbit" "$@"'
+
+# Frühere App-Einträge (Befehl|Titel), die Orbit ersetzt.
+readonly OLD_SCINTILLA_LAUNCHERS=("scintilla-doctor|Scintilla Doctor" "scintilla-install|Scintilla Install" "scintilla-snapshot|Scintilla Snapshot")
+
 # ── Schritt 7: Apps installieren ─────────────────────────────────────────────
 
 # Installiert die Apps aus den offiziellen Quellen.
@@ -80,7 +92,7 @@ Categories=AudioVideo;Video;Player;$class_line"
   done
 }
 
-# ── Schritt 7.2: Scintilla Doctor und Scintilla Install ──────────────────────
+# ── Schritt 7.2: Scintilla-Befehle ───────────────────────────────────────────
 
 # Installiert die Scintilla-Befehle aus bin/ nach /usr/local/bin und trägt den Repo-Ordner ein.
 install_scintilla_commands() {
@@ -90,28 +102,98 @@ install_scintilla_commands() {
   done
 }
 
-# Legt Symbol und App-Eintrag an, der einen Scintilla-Befehl in Konsole startet (Befehl, Titel, Kommentar, Argument).
-install_scintilla_launcher() {
-  local name=$1 title=$2 comment=$3 arg=${4:-}
-  write_if_changed "$USER_ICON_DIR/$name.svg" "$title icon" <"$SCRIPT_DIR/assets/icons/$name.svg"
-  # Die Befehle halten das Fenster selbst bis Enter offen.
-  write_if_changed "$WEB_APP_DIR/$name.desktop" "$title app" <<EOF
-[Desktop Entry]
-Type=Application
-Name=$title
-Comment=$comment
-Exec=konsole -e $SCINTILLA_BIN_DIR/$name${arg:+ $arg}
-TryExec=$SCINTILLA_BIN_DIR/$name
-Icon=$name
-Terminal=false
-Categories=System;
-EOF
+# Entfernt die alten App-Einträge samt Symbol, aber nur, wenn der Eintrag von Scintilla stammt.
+remove_old_scintilla_launchers() {
+  local entry name title file
+  for entry in "${OLD_SCINTILLA_LAUNCHERS[@]}"; do
+    IFS='|' read -r name title <<<"$entry"
+    file="$WEB_APP_DIR/$name.desktop"
+    [[ -f "$file" ]] || continue
+    if ! grep -qE "^Exec=konsole -e $SCINTILLA_BIN_DIR/$name( |$)" "$file"; then
+      log "Keeping $file: not created by Scintilla"
+      continue
+    fi
+    # Erst das Symbol: Bricht der Lauf dazwischen ab, findet der nächste den Eintrag noch.
+    rm -f "$USER_ICON_DIR/$name.svg"
+    rm -f "$file"
+    applied "Removed the old app '$title' (Scintilla Orbit replaces it, the command $name stays)"
+  done
 }
 
-# Installiert die Apps "Scintilla Doctor" und "Scintilla Install" samt ihrer Befehle.
+# ── Schritt 7.3: Scintilla Orbit ─────────────────────────────────────────────
+
+# Klont Scintilla Orbit oder holt neue Commits, wenn der Arbeitsbaum sauber ist; ohne Netz nur ein Hinweis.
+sync_orbit_repo() {
+  local before after
+  if [[ ! -d "$ORBIT_DIR/.git" ]]; then
+    if [[ -e "$ORBIT_DIR" ]]; then
+      log "Not cloning Scintilla Orbit: $ORBIT_DIR exists but is no git repository"
+      return
+    fi
+    installing "Scintilla Orbit ($ORBIT_DIR)"
+    mkdir -p "${ORBIT_DIR%/*}"
+    git clone -q "$ORBIT_REPO_URL" "$ORBIT_DIR" || log "Could not clone $ORBIT_REPO_URL (offline?). Run again later: bash install.sh apps"
+    return
+  fi
+  if [[ -n "$(git -C "$ORBIT_DIR" status --porcelain 2>/dev/null)" ]]; then
+    log "Not updating Scintilla Orbit: $ORBIT_DIR has uncommitted changes"
+    return
+  fi
+  if ! git -C "$ORBIT_DIR" rev-parse --abbrev-ref '@{u}' &>/dev/null; then
+    log "Not updating Scintilla Orbit: the branch in $ORBIT_DIR has no upstream"
+    return
+  fi
+  before=$(git -C "$ORBIT_DIR" rev-parse HEAD)
+  if ! git -C "$ORBIT_DIR" pull -q --ff-only; then
+    log "Could not update Scintilla Orbit (offline, or the branch has diverged). Using the local copy."
+    return
+  fi
+  after=$(git -C "$ORBIT_DIR" rev-parse HEAD)
+  if [[ "$before" == "$after" ]]; then
+    installed "Scintilla Orbit" "repository up to date"
+  else
+    applied "Updated Scintilla Orbit (${before:0:7} -> ${after:0:7})"
+  fi
+}
+
+# Führt install.sh von Scintilla Orbit aus und gibt seine Zeilen im Stil dieses Installers aus.
+run_orbit_install() {
+  local out status=0 line tag text
+  if [[ ! -f "$ORBIT_DIR/install.sh" ]]; then
+    log "Skipping Scintilla Orbit: $ORBIT_DIR/install.sh is missing"
+    return
+  fi
+  out=$(bash "$ORBIT_DIR/install.sh" 2>&1) || status=$?
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^\[([A-Za-z]+)\][[:space:]]+(.*)$ ]]; then
+      tag=${BASH_REMATCH[1]} text=${BASH_REMATCH[2]}
+    else
+      tag='' text=$line
+    fi
+    case $tag in
+      Installed) installing "Scintilla Orbit: $text" ;;
+      Unchanged) installed "Scintilla Orbit: $text" ;;
+      # Den PATH-Hinweis und die Schlusszeile ersetzt der Starter in /usr/local/bin.
+      Done) ;;
+      Info) [[ "$text" == *"not in PATH"* ]] || log "Scintilla Orbit: $text" ;;
+      *) [[ -z "$text" || "$text" == *"── Scintilla Orbit ──"* ]] || log "Scintilla Orbit: $text" ;;
+    esac
+  done <<<"$out"
+  ((status == 0)) || log "Scintilla Orbit was not installed (see above). Fix it, then run: bash install.sh apps"
+}
+
+# Installiert Scintilla Orbit aus seinem Repo und den Befehl scintilla-orbit in /usr/local/bin.
+install_orbit() {
+  install_packages "${ORBIT_PACKAGES[@]}"
+  sync_orbit_repo
+  run_orbit_install
+  install_if_changed "$SCINTILLA_BIN_DIR/scintilla-orbit" 755 scintilla-orbit <<<"$ORBIT_WRAPPER"
+}
+
+# Installiert die Scintilla-Befehle und Scintilla Orbit, das die alten App-Einträge ersetzt.
 install_scintilla_apps() {
   install_packages "${SCINTILLA_TOOL_PACKAGES[@]}"
   install_scintilla_commands
-  install_scintilla_launcher scintilla-doctor "Scintilla Doctor" "Check the system health and install updates" --app
-  install_scintilla_launcher scintilla-install "Scintilla Install" "Run install.sh to set up or update Scintilla OS"
+  remove_old_scintilla_launchers
+  install_orbit
 }
