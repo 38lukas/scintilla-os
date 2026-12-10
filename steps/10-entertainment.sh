@@ -9,7 +9,7 @@
 # Streaming-Dienste als Web-App. Form: name|Anzeigename|Adresse.
 # Eine Web-App ist ein Eintrag im App-Menü, der die Seite in einem eigenen Browserfenster ohne Tabs
 # und Adressleiste öffnet. Es läuft kein fremder Code, nur die normale Webseite im installierten Browser.
-# Das Symbol (gleicher Name) kommt aus den Papirus-Icons des Bereichs "theme".
+# Das Symbol (gleicher Name) kommt aus den Papirus-Icons, die später mit dem Theme folgen; bis dahin zeigt KDE ein Standardsymbol.
 #   crunchyroll: Anime-Streaming. Eine offizielle Linux-App gibt es nicht.
 #   netflix: Filme und Serien. Eine offizielle Linux-App gibt es nicht.
 # Rückgängig: rm ~/.local/share/applications/scintilla-<name>.desktop

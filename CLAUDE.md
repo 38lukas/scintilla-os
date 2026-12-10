@@ -1,15 +1,17 @@
 # Scintilla OS – Arbeitsregeln
 
-Scintilla OS ist Lukas' eigene, bloatfreie Linux-Distribution: Ubuntu 26.04 als Basis, darauf ein Einrichtungs-Skript für Gaming (Nvidia, Steam, Proton) und eine möglichst tiefe Claude-Integration. Stack: Bash-Skripte, `gsettings`/`dconf`, apt, GNOME-Erweiterungen, CSS-Theme. Doku: `README.md`. Planung und Entscheidungen: memex `Projekte/Scintilla OS/`.
+Scintilla OS ist Lukas' eigene, bloatfreie Linux-Distribution: Arch Linux mit KDE Plasma als Basis, darauf ein Einrichtungs-Skript für Gaming (Nvidia, Steam, Proton) und eine möglichst tiefe Claude-Integration. Stack: Bash-Skripte, pacman und paru (AUR), KDE-Einstellungen über `kwriteconfig6`. Doku: `README.md`. Planung und Entscheidungen: memex `Projekte/Scintilla OS/`.
+
+Der Umbau auf Arch läuft auf dem Branch `arch`. Der Branch `main` ist noch die alte Ubuntu-26.04/GNOME-Fassung.
 
 ## Antworten
 Kurz und verständlich, auf Deutsch. Keine eigenen Erklär-Abschnitte.
 
 ## Zielsystem
-- Ubuntu 26.04 LTS, GNOME, Dual Boot neben Windows 11.
-- Laptop Gigabyte Gaming A16 CVH: Intel i7-13620H, Nvidia RTX 5060 Laptop + Intel-iGPU (Hybridgrafik). Laut Händlerangaben, nicht geprüft.
-- Die Claude-Desktop-App gibt es nur für Debian/Ubuntu (`.deb`, Beta). Computer Use fehlt unter Linux.
-- Entwickelt und getestet wird direkt auf dem Laptop. Das ist Lukas' echtes System, keine VM.
+- Arch Linux, KDE Plasma 6 (Wayland), Dual Boot neben Windows 11.
+- Laptop Gigabyte Gaming A16 CVH: Intel i7-13620H, Nvidia RTX 5060 Laptop + Intel-iGPU (Hybridgrafik).
+- Die Claude-Desktop-App kommt aus dem AUR-Paket `claude-desktop` (verpackt Anthropics offizielles `.deb`). Computer Use fehlt unter Linux.
+- Getestet wird zuerst in einer QEMU-VM unter `~/vm/arch` (`bash ~/vm/arch/start.sh`), danach auf dem Laptop, Lukas' echtem System. Nvidia ist nur auf dem Laptop testbar.
 - Skripte, die das System ändern (`install.sh`, alles mit `sudo`), startet Claude nie selbst. Lukas führt sie aus. Claude macht nur Syntax-Prüfungen und Befehle, die nur lesen.
 
 ## Delegation
@@ -32,5 +34,5 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 
 ## Befehle
 - Syntax-Prüfung: `validate`-Skill, eine Zeile pro Prüfung.
-- Installieren (nur auf Ubuntu 26.04, als normaler Benutzer): `bash install.sh`
-- Nur den Look: `bash install.sh theme`, zurücksetzen mit `bash install.sh reset-theme`
+- Tests ohne Systemänderung: `bash tests/run.sh`
+- Installieren (nur auf Arch mit KDE Plasma, als normaler Benutzer): `bash install.sh`, einzelne Bereiche: `bash install.sh <bereich>`

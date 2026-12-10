@@ -8,7 +8,7 @@
 
 # Abbrechen bei Fehlern (-e), unbekannten Variablen (-u) und Fehlern in Pipes (pipefail).
 set -euo pipefail
-# Der letzte Befehl einer Pipe läuft in dieser Shell (z. B. "sed … | install_if_changed"), damit die Zähler für "Result" stimmen.
+# Der letzte Befehl einer Pipe läuft in dieser Shell (z. B. "sed … | write_if_changed"), damit die Zähler für "Result" stimmen.
 shopt -s lastpipe
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
@@ -17,8 +17,7 @@ shopt -s lastpipe
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-# Portierung auf Arch: snapshots, gaming, apps, theme, desktop und icons folgen in späteren Schritten.
-# Ihre Dateien in steps/ werden unten noch eingebunden (das definiert nur Funktionen), laufen aber nicht.
+# Snapshots, Gaming, Apps, Theme, Desktop und Icons werden später für Arch neu gebaut.
 readonly AREAS=(base debloat claude entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
@@ -31,7 +30,7 @@ SELECTED_AREAS=()
 
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
-# Alle Schritte; der Glob sortiert 01 … 10 in der richtigen Reihenfolge.
+# Alle Schritte; der Glob sortiert sie nach Nummer in der richtigen Reihenfolge.
 for step in "$SCRIPT_DIR"/steps/*.sh; do
   # shellcheck source=/dev/null
   . "$step"
