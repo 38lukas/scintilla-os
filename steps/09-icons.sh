@@ -22,6 +22,9 @@ readonly PAPIRUS_SRC=/usr/share/icons/Papirus
 readonly FOLDER_OVERLAY="$HOME/.local/share/icons/Papirus-Dark"
 # Papirus-Blau → Scintilla: Vorderseite, Rückseite, Symbol auf dem Ordner (Farben wie steps/07-theme.sh).
 readonly FOLDER_RECOLOR='s/#5294e2/#D97757/gI; s/#4877b1/#B5603F/gI; s/#1d344f/#3D1F14/gI'
+# Stempel: Papirus-Version und Farbregel des letzten vollständigen Laufs. Stimmen beide, entfällt der langsame
+# Durchgang über tausende Dateien. Erzwingen: rm ~/.local/share/icons/Papirus-Dark/.scintilla-folder-color
+readonly FOLDER_STAMP="$FOLDER_OVERLAY/.scintilla-folder-color"
 
 # ── Schritt 11: Icons ersetzen ───────────────────────────────────────────────
 
@@ -65,6 +68,12 @@ apply_folder_color() {
     log "Skipping folder color: Papirus is not installed (run 'bash install.sh theme' first)"
     return
   fi
+  local stamp
+  stamp="$(dpkg-query -W -f='${Version}' papirus-icon-theme 2>/dev/null) $FOLDER_RECOLOR"
+  if [[ -f "$FOLDER_STAMP" && "$(<"$FOLDER_STAMP")" == "$stamp" ]]; then
+    installed "Folder color (Scintilla orange)"
+    return
+  fi
   local dir size link target dest changed=0
   for dir in "$PAPIRUS_SRC"/*/; do
     size=$(basename "$dir")
@@ -88,4 +97,6 @@ apply_folder_color() {
     done
   done
   if ((changed)); then installing "Folder color (Scintilla orange)"; else installed "Folder color (Scintilla orange)"; fi
+  mkdir -p "$FOLDER_OVERLAY"
+  printf '%s\n' "$stamp" >"$FOLDER_STAMP"
 }
