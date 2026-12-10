@@ -41,7 +41,7 @@ open(f'{out}/scintilla-start.svg', 'w').write(
 tile = f'<rect x="6" y="6" width="116" height="116" rx="28" fill="{TILE}" stroke="{RIM}" stroke-width="2"/>'
 badge = f'<circle cx="96" cy="96" r="23" fill="{O}" stroke="{TILE}" stroke-width="5"/>'
 glyph = {
-  'updates': f'<g fill="none" stroke="{BASE}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M85 93 A11.5 11.5 0 0 1 105.5 89"/><path d="M106 81.5 V89.5 H98"/><path d="M107 99 A11.5 11.5 0 0 1 86.5 103"/><path d="M86 110.5 V102.5 H94"/></g>',
+  'doctor': f'<path fill="none" stroke="{BASE}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M83 97 H89 L92.5 88 L98.5 105 L102 97 H109"/>',
   'snapshot': f'<g fill="none" stroke="{BASE}" stroke-width="4.5" stroke-linejoin="round"><rect x="83" y="88" width="26" height="18" rx="4"/><path d="M89.5 88 L92.5 83.5 H99.5 L102.5 88"/><circle cx="96" cy="97" r="5"/></g>',
   'install': f'<g fill="none" stroke="{BASE}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M96 82 V99"/><path d="M88.5 92 L96 99.5 L103.5 92"/><path d="M85 106 H107"/></g>',
 }

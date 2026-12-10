@@ -16,7 +16,7 @@ readonly THEME_PACKAGES=(papirus-icon-theme fonts-nunito fonts-jetbrains-mono fa
 
 # ── Palette ──────────────────────────────────────────────────────────────────
 # Dieselben Farben wie die Claude-Orange-Themes für VS Code und Windows Terminal.
-# Kopien der Farben, bei Änderungen mitziehen: lib/common.sh (Konsolenfarben), bin/scintilla-updates,
+# Kopien der Farben, bei Änderungen mitziehen: lib/common.sh (Konsolenfarben), bin/scintilla-updates, bin/scintilla-doctor,
 # FOLDER_RECOLOR in steps/09-icons.sh, tools/make-icons.py, tools/make-cursors.py, tools/unify-app-icons.py.
 
 readonly BASE='#121110'          # tiefste Ebene: Desktop, Dock, Kopfleisten, Seitenleisten

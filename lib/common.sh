@@ -40,6 +40,7 @@ declare -rA DISPLAY_NAMES=(
   [rounded-window-corners@fxgn]="Rounded Window Corners"
   [fastfetch]=fastfetch [gnome-sushi]="File preview (Sushi)" [gradia]=Gradia [spotify]=Spotify
   [timeshift]=Timeshift [scintilla-snapshot]="Snapshot helper" [scintilla-updates]="Update overview"
+  [scintilla-doctor]="Health check"
 )
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────

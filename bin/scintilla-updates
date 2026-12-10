@@ -3,7 +3,9 @@
 # außer die Paketlisten aufzufrischen, wenn sie älter als eine Stunde sind (sudo apt-get update).
 # Wird von steps/06-apps.sh nach /usr/local/bin/scintilla-updates installiert.
 # Aufruf (als normaler Benutzer): scintilla-updates [--app]
-#   --app: aus dem App-Menü: danach fragen, ob installiert werden soll, Fenster bleibt offen.
+#   --app: aus der App "Scintilla Doctor": bei offenen Updates danach fragen, ob installiert werden soll.
+#          Das Fenster offen halten übernimmt scintilla-doctor. Exit-Code 10, wenn etwas installiert wurde
+#          (dann prüft scintilla-doctor Nvidia und Neustart erneut).
 set -euo pipefail
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
@@ -13,15 +15,22 @@ readonly MAX_AGE_MINUTES=60
 # Zeitstempel des letzten erfolgreichen apt-get update; fehlt er, zählt der Ordner der Paketlisten.
 readonly UPDATE_STAMP=/var/lib/apt/periodic/update-success-stamp
 readonly LISTS_DIR=/var/lib/apt/lists
+# Repo-Ordner von Scintilla OS (für neue Commits auf GitHub); steps/06-apps.sh ersetzt den Platzhalter beim
+# Installieren. Ist er nicht ersetzt oder kein Git-Repo, entfällt die Prüfung.
+readonly REPO="@REPO@"
 
 # Farben wie in lib/common.sh, nur im Terminal.
 if [[ -t 1 ]]; then
   readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
   readonly C_YELLOW=$'\033[1;38;2;232;184;109m' C_RED=$'\033[1;38;2;224;108;117m'
-  readonly C_DIM=$'\033[38;2;107;101;96m' C_RESET=$'\033[0m'
+  readonly C_DIM=$'\033[38;2;107;101;96m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
-  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_RESET=''
+  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_BOLD='' C_RESET=''
 fi
+
+# Breite der Ausgabe: Terminalbreite, höchstens 80; ohne Terminal 80.
+width=80
+if [[ -t 1 ]]; then width=$(tput cols 2>/dev/null || echo 80); ((width <= 80)) || width=80; fi
 
 # Englische apt-Ausgabe, damit das Auslesen unabhängig von der Systemsprache klappt.
 export LC_ALL=C
@@ -30,8 +39,67 @@ export LC_ALL=C
 
 log() { printf '%s[Scintilla]%s %s\n' "$C_ORANGE" "$C_RESET" "$*"; }
 
-# Überschrift einer Gruppe, z. B.: Security (3)
-heading() { printf '\n%s%s%s %s(%s)%s\n' "$2" "$1" "$C_RESET" "$C_DIM" "$3" "$C_RESET"; }
+# Abschnitts-Trennlinie "── Titel ───…─── Zusatz" über die ganze Breite. Argumente: Titel, grauer Zusatz (optional).
+rule() {
+  local LC_ALL=C.UTF-8 extra=${2:+ $2} line fill
+  # Mit UTF-8 zählt ${#…} Zeichen statt Bytes (─ und · sind mehrere Bytes).
+  fill=$((width - ${#1} - 4 - ${#extra}))
+  ((fill >= 3)) || fill=3
+  printf -v line '%*s' "$fill" ''
+  printf '%s── %s %s%s%s%s\n' "$C_ORANGE" "$1" "${line// /─}" "$C_DIM" "$extra" "$C_RESET"
+}
+
+# Stellt eine Frage "[?] Frage [y/N]" und legt die Antwort in $answer ab. Argumente: Frage, Tasten (leer: nur Enter).
+ask() {
+  local key keys=""
+  for key in ${2//\// }; do
+    case $key in
+      y | a) keys+="/$C_GREEN$key$C_RESET" ;;
+      N) keys+="/$C_BOLD$key$C_RESET" ;;
+      *) keys+="/$C_DIM$key$C_RESET" ;;
+    esac
+  done
+  printf '%s[?]%s %s%s%s%s ' "$C_ORANGE" "$C_RESET" "$C_BOLD" "$1" "$C_RESET" "${keys:+ [${keys#/}]}"
+  answer=""
+  read -r answer || true
+  # Ohne Terminal erscheint die Eingabe nicht: nachtragen, damit die Ausgabe gleich aussieht.
+  [[ -t 0 ]] || printf '%s\n' "$answer"
+}
+
+# Zeile "[Gruppe]  Text"; langer Text wird umbrochen und unter der Klammerspalte eingerückt.
+# Argumente: Gruppe, Farbe der Gruppe, Farbe des Texts, Text.
+group_line() {
+  local text
+  text=$(fold -s -w $((width - 15)) <<<"$4" | sed -e 's/ *$//' -e '2,$s/^/               /')
+  printf '%s%-15s%s%s%s%s\n' "$2" "[$1]" "$C_RESET" "$3" "$text" "$C_RESET"
+}
+
+# Paketzeile "[Gruppe]  Name  Rest", Namen auf $name_width ausgerichtet. Argumente: Gruppe, Farbe, Name, Rest.
+package_line() { printf '%s%-15s%s%-*s  %s\n' "$2" "[$1]" "$C_RESET" "$name_width" "$3" "$4"; }
+
+# Paketzeilen einer Gruppe mit alter → neuer Version in Grau, alphabetisch. Argumente: Gruppe, Farbe, Einträge.
+# Einträge "Name|alt|neu"; fehlt die alte Version, steht nur die neue da.
+package_lines() {
+  local group=$1 color=$2 line name old new
+  shift 2
+  while IFS='|' read -r name old new; do
+    package_line "$group" "$color" "$name" "$C_DIM${old:+$old → }$new$C_RESET"
+  done < <(printf '%s\n' "$@" | sort)
+}
+
+# Paketnamen, alphabetisch und durch Leerzeichen getrennt (für lange Gruppen).
+names_of() { printf '%s\n' "${@%%|*}" | sort | paste -sd ' '; }
+
+# Gibt "Anzahl|Branch" aus, wenn der Upstream des Repos neue Commits hat; sonst nichts (auch ohne Repo,
+# Netz oder Upstream). fetch fragt nie nach Zugangsdaten und bricht nach 10 Sekunden ab.
+scintilla_behind() {
+  local count branch
+  [[ "$REPO" == /* ]] && command -v git >/dev/null && git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || return 0
+  GIT_TERMINAL_PROMPT=0 timeout 10 git -C "$REPO" fetch -q >/dev/null 2>&1 || return 0
+  count=$(git -C "$REPO" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
+  branch=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 0
+  if ((count > 0)); then printf '%s|%s\n' "$count" "$branch"; fi
+}
 
 # Folge-Info für wichtige Pakete; leer, wenn das Paket nicht wichtig ist.
 impact_of() {
@@ -49,36 +117,11 @@ summary_of() {
     || apt-cache show --no-all-versions "$1" 2>/dev/null | sed -n 's/^Description\(-en\)\?: //p' | head -n 1
 }
 
-# Gibt eine Liste von Paketen aus, alphabetisch: Name, alte → neue Version, Spalten ausgerichtet.
-print_packages() {
-  local line name old new width=0 lines
-  mapfile -t lines < <(printf '%s\n' "$@" | sort)
-  for line in "${lines[@]}"; do
-    name=${line%%|*}
-    if ((${#name} > width)); then width=${#name}; fi
-  done
-  for line in "${lines[@]}"; do
-    IFS='|' read -r name old new <<<"$line"
-    printf '  %-*s  %s%s → %s%s\n' "$width" "$name" "$C_DIM" "$old" "$new" "$C_RESET"
-  done
-}
-
-# Gibt nur die Paketnamen aus, alphabetisch und auf Terminalbreite umbrochen (für lange Gruppen).
-print_names() {
-  printf '%s\n' "${@%%|*}" | sort | paste -sd ' ' | fold -s -w "$(($(tput cols 2>/dev/null || echo 100) - 2))" | sed 's/^/  /'
-}
-
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
-# Aus dem App-Menü gestartet (--app): Übersicht zeigen, auf Wunsch installieren, Fenster bis Enter offen halten.
-if [[ "${1:-}" == --app ]]; then
-  "$0" || true
-  printf '\n'
-  read -rp "Install updates now (sudo apt full-upgrade)? [y/N] " answer
-  if [[ "${answer,,}" == [yj]* ]]; then sudo apt full-upgrade || true; fi
-  read -rp "Press Enter to close. " _
-  exit 0
-fi
+# Aus scintilla-doctor --app gestartet: am Ende fragen, ob installiert werden soll (nur bei offenen Updates).
+app=false
+[[ "${1:-}" != --app ]] || app=true
 
 # Schritt 1: Paketlisten nur auffrischen, wenn sie zu alt sind.
 stamp=$UPDATE_STAMP
@@ -120,35 +163,126 @@ done <<<"$simulation"
 # Von Ubuntu schrittweise verteilte Updates (Phasing): stehen an, werden aber noch nicht installiert.
 mapfile -t deferred < <(awk '/deferred due to phasing:/ {p = 1; next} p && /^  / {for (i = 1; i <= NF; i++) print $i; next} {p = 0}' <<<"$simulation")
 
+# Offene Snap-Updates als "Name|alt|neu". Annahme zum Format: snap refresh --list und snap list geben eine
+# Tabelle mit Kopfzeile "Name Version …" aus, Name und Version in den ersten beiden Spalten. Ohne Updates schreibt
+# snap nur eine Meldung (keine Kopfzeile), dann bleibt die Liste leer.
+snaps=()
+if command -v snap >/dev/null; then
+  mapfile -t snaps < <(awk 'FNR == 1 {h = $1 == "Name"; next} NR == FNR {if (h) old[$1] = $2; next} h && NF >= 2 {print $1 "|" old[$1] "|" $2}' \
+    <(snap list 2>/dev/null) <(snap refresh --list 2>/dev/null))
+fi
+
+# Offene Firmware-Updates als "Gerät|alt|neu", nur lesen (kein fwupdmgr refresh, kein sudo). Annahme zum Format:
+# get-updates --json gibt je Gerät "Name" und "Version" vor der Liste "Releases" aus, die neueste Release zuerst.
+# Ohne Updates, bei Fehlern oder ohne fwupdmgr bleibt die Liste leer.
+firmware=()
+if command -v fwupdmgr >/dev/null; then
+  mapfile -t firmware < <(fwupdmgr get-updates --json </dev/null 2>/dev/null | awk '
+    function value(s) { sub(/^[^:]*: *"?/, "", s); sub(/"?,? *$/, "", s); return s }
+    /"Releases" *:/ { inrel = 1; got = 0; indent = index($0, "\""); next }
+    inrel && /^ *\]/ && index($0, "]") == indent { inrel = 0; next }
+    !inrel && /"Name" *:/ { name = value($0) }
+    !inrel && /"Version" *:/ { cur = value($0) }
+    inrel && !got && /"Version" *:/ { print name "|" cur "|" value($0); got = 1 }' || true)
+fi
+
+# Neue Scintilla-Version auf GitHub: "Anzahl|Branch" oder leer; zählt als ein offenes Update.
+scintilla=$(scintilla_behind) || scintilla=""
+scintilla_count=0
+[[ -z "$scintilla" ]] || scintilla_count=1
+
 # Schritt 5: nichts zu tun.
-if ((${#security[@]} + ${#fixes[@]} + ${#third[@]} + ${#new[@]} + ${#removed[@]} == 0)); then
-  log "System is up to date."
-  ((${#deferred[@]} == 0)) || log "${#deferred[@]} phased updates are not offered yet: ${deferred[*]}"
+apt_count=$((${#security[@]} + ${#fixes[@]} + ${#third[@]} + ${#new[@]} + ${#removed[@]}))
+if ((apt_count + ${#snaps[@]} + ${#firmware[@]} == 0)) && [[ -z "$scintilla" ]]; then
+  rule Updates
+  printf '%s%-8s%s%s%-12s %s%s\n' "$C_GREEN" "[OK]" "$C_RESET" "$C_DIM" Updates "system is up to date" "$C_RESET"
+  ((${#deferred[@]} == 0)) || group_line Phased "$C_DIM" "$C_DIM" "${deferred[*]}"
   exit 0
 fi
 
-# Schritt 2: Updates nach Gruppen.
-log "Pending updates: $((${#security[@]} + ${#fixes[@]} + ${#third[@]}))"
-if ((${#security[@]})); then heading Security "$C_RED" ${#security[@]}; print_packages "${security[@]}"; fi
-# Fehlerbehebungen sind meist sehr viele: nur die Namen, damit die Übersicht auf einen Bildschirm passt.
-if ((${#fixes[@]})); then heading "Bug fixes" "$C_GREEN" ${#fixes[@]}; print_names "${fixes[@]}"; fi
-if ((${#third[@]})); then heading Third-party "$C_YELLOW" ${#third[@]}; print_packages "${third[@]}"; fi
+# Schritt 2: Kopfzeile mit Anzahl und Download-Größe (Summe der Größen aus --print-uris, schon geladene fehlen dort).
+# Snaps und Firmware zählen mit, ihre Größe nicht.
+bytes=$(apt-get -qq --print-uris full-upgrade 2>/dev/null | awk '{s += $3} END {print s + 0}')
+rule Updates "$((${#security[@]} + ${#fixes[@]} + ${#third[@]} + ${#snaps[@]} + ${#firmware[@]} + scintilla_count)) pending · $(numfmt --to=iec --suffix=B "$bytes")"
 
-# Schritt 3: wichtige Pakete mit Folge und Kurzbeschreibung.
-if ((${#important[@]})); then
-  heading Important "$C_ORANGE" ${#important[@]}
-  for name in "${important[@]}"; do
-    printf '  %s  %s%s%s  %s%s%s\n' "$name" "$C_YELLOW" "$(impact_of "$name")" "$C_RESET" "$C_DIM" "$(summary_of "$name")" "$C_RESET"
-  done
+# Schritt 3: Updates nach Gruppen, Namen über alle Paketzeilen ausgerichtet.
+name_width=0
+for name in "${security[@]%%|*}" "${third[@]%%|*}" "${important[@]}" "${snaps[@]%%|*}" "${firmware[@]%%|*}"; do
+  if ((${#name} > name_width)); then name_width=${#name}; fi
+done
+if [[ -n "$scintilla" ]]; then
+  commits=${scintilla%%|*}
+  hint=""
+  $app || hint="  ${C_DIM}git pull && bash install.sh$C_RESET"
+  group_line Scintilla "$C_ORANGE" "" "$commits new commit$( ((commits == 1)) || echo s) on ${scintilla#*|}$hint"
+fi
+((${#security[@]} == 0)) || package_lines Security "$C_RED" "${security[@]}"
+((${#third[@]} == 0)) || package_lines Third-party "$C_YELLOW" "${third[@]}"
+((${#snaps[@]} == 0)) || package_lines Snap "$C_GREEN" "${snaps[@]}"
+# Firmware (z. B. BIOS) nur anzeigen: Das Update soll bewusst und von Hand passieren, "y" installiert es nicht.
+for line in "${firmware[@]}"; do
+  # Eigene Namen: "new" ist schon die Liste der neuen Pakete.
+  IFS='|' read -r name fw_old fw_new <<<"$line"
+  package_line Firmware "$C_YELLOW" "$name" "$C_DIM${fw_old:+$fw_old → }$fw_new  fwupdmgr update$C_RESET"
+done
+# Wichtige Pakete mit Folge und Kurzbeschreibung.
+for name in "${important[@]}"; do
+  summary=$(summary_of "$name") || summary=""
+  package_line Important "$C_ORANGE" "$name" "$C_YELLOW$(impact_of "$name")$C_RESET${summary:+  $C_DIM$summary$C_RESET}"
+done
+# Fehlerbehebungen sind meist sehr viele: in der App eingeklappt (auf Wunsch mit "l"), sonst nur die Namen.
+if ((${#fixes[@]})); then
+  if $app; then
+    count=${#fixes[@]}
+    group_line "Bug fixes" "$C_DIM" "$C_DIM" "$count more package$( ((count == 1)) || echo s)"
+  else
+    group_line "Bug fixes" "$C_DIM" "$C_DIM" "$(names_of "${fixes[@]}")"
+  fi
 fi
 
-# Schritt 4: neue und entfernte Pakete, Download-Größe (Summe der Größen aus --print-uris, schon geladene fehlen dort).
-printf '\n'
-((${#new[@]} == 0)) || log "New packages: ${new[*]}"
-((${#removed[@]} == 0)) || log "${C_RED}Removed packages:${C_RESET} ${removed[*]}"
-((${#deferred[@]} == 0)) || log "Phased, not offered yet: ${deferred[*]}"
-bytes=$(apt-get -qq --print-uris full-upgrade 2>/dev/null | awk '{s += $3} END {print s + 0}')
-log "Download size: $(numfmt --to=iec --suffix=B "$bytes")"
+# Schritt 4: neue, entfernte und von Ubuntu noch zurückgehaltene Pakete (Phasing).
+((${#new[@]} == 0)) || group_line New "$C_GREEN" "" "${new[*]}"
+((${#removed[@]} == 0)) || group_line Removed "$C_RED" "" "${removed[*]}"
+((${#deferred[@]} == 0)) || group_line Phased "$C_DIM" "$C_DIM" "${deferred[*]}"
 
-# Schritt 6: Befehl zum Installieren.
-log "Install with: ${C_GREEN}sudo apt full-upgrade${C_RESET}"
+# Schritt 6: in der App fragen und installieren, sonst die Befehle nennen. Antworten: a = alles samt neuer
+# Scintilla-Version (nur mit [Scintilla]-Zeile), y = nur Pakete (apt, Snaps), l = Bug fixes zeigen (nur wenn es
+# welche gibt), dann erneut fragen. Firmware installiert keine Antwort (siehe oben).
+changed=false
+packages=$((apt_count + ${#snaps[@]}))
+if $app; then
+  answer=""
+  if ((packages > 0)); then
+    keys=y/N
+    [[ -z "$scintilla" ]] || keys=a/$keys
+    ((${#fixes[@]} == 0)) || keys+=/l
+    [[ -z "$scintilla" ]] || printf '%sa = all incl. Scintilla, y = packages only%s\n' "$C_DIM" "$C_RESET"
+    ask "Install updates now?" "$keys"
+    if [[ "${answer,,}" == l* && ${#fixes[@]} -gt 0 ]]; then
+      group_line "Bug fixes" "$C_DIM" "$C_DIM" "$(names_of "${fixes[@]}")"
+      ask "Install updates now?" "${keys%/l}"
+    fi
+    if [[ "${answer,,}" == [ayj]* ]]; then
+      if ((apt_count > 0)) && sudo apt full-upgrade; then changed=true; fi
+      if ((${#snaps[@]} > 0)) && sudo snap refresh; then changed=true; fi
+    fi
+  elif [[ -n "$scintilla" ]]; then
+    ask "Update Scintilla now (git pull + install.sh)?" y/N
+    if [[ "${answer,,}" == [yj]* ]]; then answer=a; fi
+  fi
+  # Neue Scintilla-Version: nur Fast-Forward. Bei eigenen Commits oder kollidierenden Änderungen bricht git ab und
+  # install.sh startet nicht; verworfen wird nie etwas.
+  if [[ "${answer,,}" == a* && -n "$scintilla" ]]; then
+    if git -C "$REPO" pull --ff-only; then
+      # install.sh ersetzt dieses Skript per "install" (neue Datei); das laufende bash liest ungestört weiter.
+      if bash "$REPO/install.sh"; then changed=true; else log "install.sh failed, see the messages above" >&2; fi
+    else
+      log "git pull failed (local commits or changes in $REPO?). Nothing was discarded, install.sh was not started." >&2
+    fi
+  fi
+elif ((packages > 0)); then
+  printf '%sInstall with:%s %ssudo apt full-upgrade%s' "$C_DIM" "$C_RESET" "$C_GREEN" "$C_RESET"
+  ((${#snaps[@]} == 0)) || printf ', %ssudo snap refresh%s' "$C_GREEN" "$C_RESET"
+  printf '\n'
+fi
+if $app && $changed; then exit 10; fi

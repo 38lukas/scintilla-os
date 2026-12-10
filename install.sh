@@ -79,6 +79,7 @@ run_area() {
       install_app_snaps
       apply_app_shortcuts
       install_updates_helper
+      install_doctor_helper
       install_install_launcher
       ;;
     theme) apply_theme ;;

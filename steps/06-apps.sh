@@ -29,14 +29,20 @@ readonly APP_SHORTCUTS=(
 )
 
 # Befehl scintilla-updates: zeigt vor einem Upgrade, welche apt-Updates anstehen (Vorlage im Repo).
-# Rückgängig: sudo rm /usr/local/bin/scintilla-updates
+# Die App "Scintilla Doctor" ruft ihn auf. Rückgängig: sudo rm /usr/local/bin/scintilla-updates
 readonly UPDATES_HELPER_SRC="$SCRIPT_DIR/bin/scintilla-updates"
 readonly UPDATES_HELPER=/usr/local/bin/scintilla-updates
-# App-Einträge "Scintilla Updates" (Übersicht, danach auf Wunsch installieren) und "Scintilla Install"
+# Befehl scintilla-doctor: Gesundheitscheck, der nur liest (Vorlage im Repo).
+# Rückgängig: sudo rm /usr/local/bin/scintilla-doctor
+readonly DOCTOR_HELPER_SRC="$SCRIPT_DIR/bin/scintilla-doctor"
+readonly DOCTOR_HELPER=/usr/local/bin/scintilla-doctor
+# App-Einträge "Scintilla Doctor" (Prüfungen und Updates, danach auf Wunsch installieren) und "Scintilla Install"
 # (startet install.sh aus diesem Ordner im Terminal). Symbole aus assets/icons.
-# Rückgängig: rm ~/.local/share/applications/scintilla-{updates,install}.desktop
-#             ~/.local/share/icons/hicolor/scalable/apps/scintilla-{updates,install}.svg
-readonly UPDATES_LAUNCHER="$HOME/.local/share/applications/scintilla-updates.desktop"
+# Rückgängig: rm ~/.local/share/applications/scintilla-{doctor,install}.desktop
+#             ~/.local/share/icons/hicolor/scalable/apps/scintilla-{doctor,install}.svg
+readonly DOCTOR_LAUNCHER="$HOME/.local/share/applications/scintilla-doctor.desktop"
+# Frühere App "Scintilla Updates", in "Scintilla Doctor" aufgegangen: wird beim Lauf entfernt.
+readonly OLD_UPDATES_LAUNCHER="$HOME/.local/share/applications/scintilla-updates.desktop"
 readonly INSTALL_LAUNCHER="$HOME/.local/share/applications/scintilla-install.desktop"
 
 # ── Schritt 8: Apps installieren ─────────────────────────────────────────────
@@ -52,21 +58,34 @@ apply_app_shortcuts() { apply_shortcuts "${APP_SHORTCUTS[@]}"; }
 
 # ── Schritt 8.1: Updates prüfen und Scintilla-Apps ───────────────────────────
 
-# Installiert den Befehl scintilla-updates (aktualisiert ihn, wenn er abweicht) und seinen App-Eintrag.
+# Installiert den Befehl scintilla-updates (aktualisiert ihn, wenn er abweicht). @REPO@ wird dieser Repo-Ordner,
+# damit er neue Scintilla-Commits auf GitHub findet.
 install_updates_helper() {
-  install_if_changed "$UPDATES_HELPER" 755 scintilla-updates <"$UPDATES_HELPER_SRC"
-  write_if_changed "$USER_ICON_DIR/scintilla-updates.svg" "Updates icon" <"$SCRIPT_DIR/assets/icons/scintilla-updates.svg"
-  write_if_changed "$UPDATES_LAUNCHER" "Scintilla Updates app" <<EOF
+  sed "s|@REPO@|$SCRIPT_DIR|" "$UPDATES_HELPER_SRC" | install_if_changed "$UPDATES_HELPER" 755 scintilla-updates
+}
+
+# Installiert den Befehl scintilla-doctor (aktualisiert ihn, wenn er abweicht) und seinen App-Eintrag.
+install_doctor_helper() {
+  local old
+  install_if_changed "$DOCTOR_HELPER" 755 scintilla-doctor <"$DOCTOR_HELPER_SRC"
+  write_if_changed "$USER_ICON_DIR/scintilla-doctor.svg" "Doctor icon" <"$SCRIPT_DIR/assets/icons/scintilla-doctor.svg"
+  write_if_changed "$DOCTOR_LAUNCHER" "Scintilla Doctor app" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Scintilla Updates
-Comment=Show pending updates and install them
-Exec=ptyxis --new-window -- $UPDATES_HELPER --app
-TryExec=$UPDATES_HELPER
-Icon=scintilla-updates
+Name=Scintilla Doctor
+Comment=Check the system health and install updates
+Exec=ptyxis --new-window -- $DOCTOR_HELPER --app
+TryExec=$DOCTOR_HELPER
+Icon=scintilla-doctor
 Terminal=false
 Categories=System;
 EOF
+  # Die alte App "Scintilla Updates" würde sonst neben "Scintilla Doctor" im Menü stehen bleiben.
+  for old in "$OLD_UPDATES_LAUNCHER" "$USER_ICON_DIR/scintilla-updates.svg"; do
+    [[ -e "$old" ]] || continue
+    rm -f "$old"
+    log "Removed old Scintilla Updates app file: $old"
+  done
 }
 
 # App-Eintrag "Scintilla Install": install.sh im Terminal, Fenster bleibt bis Enter offen.
