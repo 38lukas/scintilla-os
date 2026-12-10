@@ -1,0 +1,2 @@
+# lib/ und steps/ werden von install.sh eingebunden und haben deshalb keine Shebang-Zeile; sie sind Bash.
+shell=bash
