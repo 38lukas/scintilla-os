@@ -29,7 +29,7 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 - Shell-Skripte immer mit LF-Zeilenenden (`.gitattributes` erzwingt das), sonst laufen sie unter Linux nicht.
 - Keine neuen Paketquellen, Abhängigkeiten oder Geheimnisse ohne Rückfrage.
 - Doku, Berichte und Codekommentare auf Deutsch. Code, Log- und Fehlermeldungen auf Englisch.
-- Aufbau der Shell-Skripte beibehalten (Vorbild: `install.sh`, `steps/`): Abschnitte mit Trennlinie `# ── Titel ───`, Reihenfolge Einstellungen → Hilfsfunktionen → Schritte (`Schritt 1: …`) → Ablauf. Über jedem nicht selbsterklärenden Block ein kurzer deutscher Kommentar, der sagt, was passiert und warum.
+- Aufbau der Shell-Skripte beibehalten (Vorbild: `install.sh`, `steps/`): Abschnitte mit Trennlinie `# ── Titel ───`, Reihenfolge Einstellungen → Hilfsfunktionen → Schritte (`Schritt 1: …`) → Ablauf. Kommentare sparsam: über jeder Funktion ein kurzer deutscher Einzeiler, sonst nur, wo ein Warum nicht aus dem Code hervorgeht.
 - Ehrlich berichten, was geprüft wurde und was nicht. Alles, was nur auf echtem Linux testbar ist, ausdrücklich so nennen.
 
 ## Befehle
