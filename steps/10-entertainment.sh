@@ -23,10 +23,18 @@ readonly WEB_APPS=(
 # Ohne einen davon öffnet die Web-App die Seite als normalen Tab im Standardbrowser.
 readonly APP_BROWSERS=(google-chrome\|chrome google-chrome-stable\|chrome chromium\|chromium brave-browser\|brave microsoft-edge\|msedge)
 
+# Google Chrome aus dem AUR: verpackt Googles offizielles Paket von dl.google.com neu (Prüfsumme fest im PKGBUILD).
+# Hauptbrowser und zugleich der Browser für die Web-Apps oben, deshalb wird er vor ihnen installiert.
+# Rückgängig: sudo pacman -Rns google-chrome
+readonly CHROME_PACKAGE=google-chrome
+
 # Ordner für eigene App-Menü-Einträge des Benutzers.
 readonly WEB_APP_DIR="$HOME/.local/share/applications"
 
 # ── Schritt 12: Unterhaltung einrichten ──────────────────────────────────────
+
+# Installiert Google Chrome, wenn es fehlt.
+install_chrome() { install_aur_packages "$CHROME_PACKAGE"; }
 
 # Gibt den ersten installierten Browser aus der Liste aus (Befehl|Kürzel), sonst nichts.
 web_app_browser() {

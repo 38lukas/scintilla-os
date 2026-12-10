@@ -36,7 +36,7 @@ COUNT_INSTALLING=0 COUNT_APPLIED=0 COUNT_INSTALLED=0
 declare -rA DISPLAY_NAMES=(
   [curl]=curl [git]=Git [base-devel]="Build tools" [paru]="paru (AUR helper)" [konsole]=Konsole
   [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
-  [kwallet]=KWallet [xdg-desktop-portal-kde]="KDE desktop portal" [discover]=Discover
+  [google-chrome]="Google Chrome" [kwallet]=KWallet [xdg-desktop-portal-kde]="KDE desktop portal" [discover]=Discover
   [steam-installer]=Steam [mesa-vulkan-drivers:i386]="32-bit Vulkan drivers"
   [gamemode]=GameMode [mangohud]=MangoHud [goverlay]=GOverlay [discord]=Discord [heroic]="Heroic Games Launcher"
   [code]="Visual Studio Code" [papirus-icon-theme]="Papirus icons"

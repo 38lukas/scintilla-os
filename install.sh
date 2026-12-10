@@ -65,7 +65,10 @@ run_area() {
       install_claude_code
       integrate_claude
       ;;
-    entertainment) install_web_apps ;;
+    entertainment)
+      install_chrome
+      install_web_apps
+      ;;
   esac
 }
 
