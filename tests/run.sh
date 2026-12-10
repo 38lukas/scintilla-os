@@ -122,9 +122,30 @@ test_system() {
   check "mkinitcpio: rebuilt once" 1 "$(grep -c '^mkinitcpio -P' <<<"$out")"
 }
 
+# ── Schritt 4: Nvidia-Starter des Bereichs "gaming" ──────────────────────────
+
+# Testet, dass nvidia_launcher jede Exec-Zeile genau einmal mit prime-run versieht.
+test_nvidia_launcher() {
+  local src="$TMP/apps" home="$TMP/home" out
+  mkdir -p "$src" "$home"
+  printf '[Desktop Entry]\nName=Steam\nExec=/usr/bin/steam %%U\n\n[Desktop Action Store]\nExec=prime-run steam steam://store\n' >"$src/steam.desktop"
+  out=$(
+    HOME=$home
+    . "$ROOT/lib/common.sh"; . "$ROOT/steps/02-system.sh"; . "$ROOT/steps/06-gaming.sh"
+    has_nvidia() { true; }
+    nvidia_launcher steam "$src"; nvidia_launcher steam "$src"; nvidia_launcher heroic "$src"
+  )
+  check "nvidia launcher: prefixes Exec once" \
+    '[Desktop Entry]|Name=Steam|Exec=prime-run /usr/bin/steam %U||[Desktop Action Store]|Exec=prime-run steam steam://store|' \
+    "$(tr '\n' '|' <"$home/.local/share/applications/steam.desktop")"
+  has_line "nvidia launcher: second run reports unchanged" "$out" "[Installed]  Nvidia launcher: steam.desktop"
+  has_line "nvidia launcher: missing source is skipped" "$out" "[Info]       No $src/heroic.desktop, skipping Nvidia launcher"
+}
+
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 test_marked_block
 test_output
 test_system
+test_nvidia_launcher
 exit "$failed"

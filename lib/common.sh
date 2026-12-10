@@ -18,7 +18,7 @@ if [[ -t 1 ]]; then RULE_WIDTH=$(tput cols 2>/dev/null || echo 80); ((RULE_WIDTH
 COUNT_INSTALLING=0 COUNT_APPLIED=0 COUNT_INSTALLED=0
 
 declare -rA DISPLAY_NAMES=(
-  [curl]=curl [git]=Git [base-devel]="Build tools" [paru]="paru (AUR helper)" [konsole]=Konsole
+  [curl]=curl [git]=Git [base-devel]="Build tools" [paru]="paru (AUR helper)" [konsole]=Konsole [dolphin]=Dolphin
   [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
   [google-chrome]="Google Chrome" [kwallet]=KWallet [xdg-desktop-portal-kde]="KDE desktop portal" [discover]=Discover
   [linux-zen]="Zen kernel" [linux-zen-headers]="Zen kernel headers" [linux-headers]="Kernel headers"
@@ -29,7 +29,9 @@ declare -rA DISPLAY_NAMES=(
   [nvidia-prime]="prime-run (Nvidia offload)" [scx-scheds]="sched_ext schedulers" [reflector]="Reflector (mirror list)"
   [os-prober]="os-prober (finds Windows)" [bluez]=Bluetooth [bluez-utils]="Bluetooth tools"
   [power-profiles-daemon]="Power profiles" [noto-fonts]="Noto fonts" [noto-fonts-emoji]="Noto emoji font"
-  [noto-fonts-cjk]="Noto CJK fonts"
+  [noto-fonts-cjk]="Noto CJK fonts" [steam]=Steam [discord]=Discord
+  [visual-studio-code-bin]="Visual Studio Code" [gamemode]=GameMode [lib32-gamemode]="GameMode (32-bit)"
+  [mangohud]=MangoHud [lib32-mangohud]="MangoHud (32-bit)" [heroic-games-launcher-bin]="Heroic Games Launcher"
 )
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────

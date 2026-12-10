@@ -1,6 +1,6 @@
-# Scintilla OS, Schritt 12: Unterhaltung einrichten (Bereich "entertainment").
+# Scintilla OS, Schritt 7: Apps und Web-Apps installieren (Bereich "apps").
 
-[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh entertainment" >&2; exit 1; }
+[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh apps" >&2; exit 1; }
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
@@ -11,14 +11,21 @@ readonly WEB_APPS=(
 
 readonly APP_BROWSERS=(google-chrome\|chrome google-chrome-stable\|chrome chromium\|chromium brave-browser\|brave microsoft-edge\|msedge)
 
-readonly CHROME_PACKAGE=google-chrome
+readonly AUR_APP_PACKAGES=(google-chrome visual-studio-code-bin)
+
+readonly APP_PACKAGES=(discord)
 
 readonly WEB_APP_DIR="$HOME/.local/share/applications"
 
-# ── Schritt 12: Unterhaltung einrichten ──────────────────────────────────────
+# ── Schritt 7: Apps installieren ─────────────────────────────────────────────
 
-# Installiert Google Chrome, wenn es fehlt.
-install_chrome() { install_aur_packages "$CHROME_PACKAGE"; }
+# Installiert die Apps aus den offiziellen Quellen.
+install_app_packages() { install_packages "${APP_PACKAGES[@]}"; }
+
+# Installiert die Apps aus dem AUR.
+install_aur_apps() { install_aur_packages "${AUR_APP_PACKAGES[@]}"; }
+
+# ── Schritt 7.1: Web-Apps anlegen ────────────────────────────────────────────
 
 # Gibt den ersten installierten Browser aus der Liste aus (Befehl|Kürzel).
 web_app_browser() {

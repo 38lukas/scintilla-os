@@ -2,7 +2,7 @@
 
 Scintilla OS ist Lukas' eigene, bloatfreie Linux-Distribution: Arch Linux mit KDE Plasma als Basis, darauf ein Einrichtungs-Skript für Gaming (Nvidia, Steam, Proton) und eine möglichst tiefe Claude-Integration. Stack: Bash-Skripte, pacman und paru (AUR), KDE-Einstellungen über `kwriteconfig6`. Doku: `README.md`. Planung und Entscheidungen: memex `Projekte/Scintilla OS/`.
 
-Der Umbau auf Arch läuft auf dem Branch `arch`. Der Branch `main` ist noch die alte Ubuntu-26.04/GNOME-Fassung.
+Die alte Ubuntu-26.04/GNOME-Fassung liegt auf dem Branch `ubuntu`.
 
 ## Antworten
 Kurz und verständlich, auf Deutsch. Keine eigenen Erklär-Abschnitte.

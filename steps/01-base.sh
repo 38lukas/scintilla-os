@@ -4,7 +4,7 @@
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
-readonly BASE_PACKAGES=(curl git base-devel konsole)
+readonly BASE_PACKAGES=(curl git base-devel konsole dolphin)
 
 readonly PARU_REPO=https://aur.archlinux.org/paru-bin.git
 

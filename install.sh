@@ -9,9 +9,9 @@ shopt -s lastpipe
 
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-readonly AREAS=(base system debloat claude entertainment)
+readonly AREAS=(base system debloat claude apps gaming)
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [system]=System [debloat]=Debloat [claude]=Claude [entertainment]=Entertainment
+  [base]="Base packages" [system]=System [debloat]=Debloat [claude]=Claude [apps]=Apps [gaming]=Gaming
 )
 SELECTED_AREAS=()
 
@@ -66,9 +66,16 @@ run_area() {
       install_claude_code
       integrate_claude
       ;;
-    entertainment)
-      install_chrome
+    apps)
+      install_aur_apps
+      install_app_packages
       install_web_apps
+      ;;
+    gaming)
+      install_gaming_packages
+      install_heroic
+      join_gamemode_group
+      setup_nvidia_launchers
       ;;
   esac
 }
@@ -115,6 +122,13 @@ main() {
   if selected claude; then
     next_step "Log out and back in: this activates the shortcuts Meta+C (Claude) and Meta+Shift+C (Claude Code) and puts 'claude' on the PATH."
     next_step "Then run 'claude' to sign in."
+  fi
+  if selected gaming; then
+    if ((GAMING_RELOGIN_NEEDED)) && ! selected claude; then
+      next_step "Log out and back in: this activates your membership in the gamemode group."
+    fi
+    next_step "Start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
+    next_step "Tip: set a game's Steam launch options to 'gamemoderun mangohud %command%' for GameMode and the FPS overlay."
   fi
 }
 
