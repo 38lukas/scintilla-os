@@ -71,6 +71,9 @@ rule() {
   fill=$((width - ${#1} - 4 - ${#extra}))
   ((fill >= 3)) || fill=3
   printf -v line '%*s' "$fill" ''
+  # Leerzeile vor jedem Abschnitt außer dem ersten, damit die Abschnitte sich absetzen.
+  if [[ -n "${ruled:-}" ]]; then printf '\n'; fi
+  ruled=1
   printf '%s── %s %s%s%s%s\n' "$C_ORANGE" "$1" "${line// /─}" "$C_DIM" "$extra" "$C_RESET"
 }
 
@@ -416,6 +419,7 @@ if $app; then
   # Exit-Code 10: scintilla-updates hat etwas installiert (Pakete, Snaps oder eine neue Scintilla-Version).
   status=0
   if have scintilla-updates; then
+    printf '\n'
     scintilla-updates --app || status=$?
     ((status == 0 || status == 10)) || log "scintilla-updates failed" >&2
   else

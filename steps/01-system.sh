@@ -20,7 +20,6 @@ check_system() {
   # Nur Ubuntu 26.04 ist erlaubt.
   [[ "${ID:-}" == ubuntu && "${VERSION_ID:-}" == 26.04 ]] \
     || die "Scintilla OS needs Ubuntu 26.04, found: ${PRETTY_NAME:-unknown}."
-  log "System: ${PRETTY_NAME}"
 }
 
 # ── Schritt 2: Basispakete installieren ──────────────────────────────────────

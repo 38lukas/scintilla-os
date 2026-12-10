@@ -22,10 +22,17 @@ APT_UPDATED=false
 if [[ -t 1 ]]; then
   readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
   readonly C_YELLOW=$'\033[1;38;2;232;184;109m' C_RED=$'\033[1;38;2;224;108;117m'
-  readonly C_DIM=$'\033[38;2;107;101;96m' C_RESET=$'\033[0m'
+  readonly C_DIM=$'\033[38;2;107;101;96m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
-  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_RESET=''
+  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_BOLD='' C_RESET=''
 fi
+
+# Breite der Trennlinien wie in scintilla-doctor: Terminalbreite, höchstens 80; ohne Terminal 80.
+RULE_WIDTH=80
+if [[ -t 1 ]]; then RULE_WIDTH=$(tput cols 2>/dev/null || echo 80); ((RULE_WIDTH <= 80)) || RULE_WIDTH=80; fi
+
+# Zähler für die Zeile unter "Result": neu installiert, eingestellt, schon vorhanden.
+COUNT_INSTALLING=0 COUNT_APPLIED=0 COUNT_INSTALLED=0
 
 # Lesbare Namen für Pakete, Snaps und Erweiterungen in der Ausgabe.
 # Fehlt ein Eintrag, erscheint der technische Name.
@@ -48,22 +55,26 @@ declare -rA DISPLAY_NAMES=(
 # Gibt den lesbaren Namen aus, z. B. steam-installer -> Steam.
 name_of() { printf '%s' "${DISPLAY_NAMES[$1]:-$1}"; }
 
-# Gemeinsamer Anfang jeder Zeile: [Scintilla] in Orange.
-prefix() { printf '%s[Scintilla]%s ' "$C_ORANGE" "$C_RESET"; }
+# Klammer-Spalte jeder Statuszeile, 13 Zeichen breit (passt für "[Installing] "). Argumente: Farbe, Wort.
+tag() { printf '%s%-13s%s' "$1" "[$2]" "$C_RESET"; }
 
-# Statusmeldung: [Scintilla] Text
-log() { prefix; printf '%s\n' "$*"; }
+# Statusmeldung: [Info] Text
+log() { tag "$C_DIM" Info; printf '%s\n' "$*"; }
 
-# Überschrift für einen Bereich, mit Leerzeile davor: [Scintilla] ━━ Gaming ━━━━━━
-# Die Linie wird so lang, dass alle Überschriften gleich breit sind.
-section() {
-  local line
-  printf -v line '%*s' $((40 - ${#1})) ''
-  printf '\n'; prefix
-  printf '%s━━ %s %s%s\n' "$C_ORANGE" "$1" "${line// /━}" "$C_RESET"
+# Trennlinie "── Titel ───…─── Zusatz" über die ganze Breite, wie in scintilla-doctor. Argumente: Titel, grauer Zusatz (optional).
+rule() {
+  local LC_ALL=C.UTF-8 extra=${2:+ $2} line fill
+  # Mit UTF-8 zählt ${#…} Zeichen statt Bytes (─ und · sind mehrere Bytes).
+  fill=$((RULE_WIDTH - ${#1} - 4 - ${#extra}))
+  ((fill >= 3)) || fill=3
+  printf -v line '%*s' "$fill" ''
+  printf '%s── %s %s%s%s%s\n' "$C_ORANGE" "$1" "${line// /─}" "$C_DIM" "$extra" "$C_RESET"
 }
 
-# Etwas ist schon da (grün). Argumente: technischer Name, optional Art (snap, extension).
+# Überschrift für einen Bereich: Trennlinie mit Leerzeile davor. Argumente wie rule.
+section() { printf '\n'; rule "$@"; }
+
+# Etwas ist schon da (grün, Text grau). Argumente: technischer Name, optional Art (snap, extension).
 # Ausgabe z. B.: [Installed]  Steam (steam-installer)  oder  [Installed]  Discord (snap)
 installed() {
   local id=$1 kind=${2:-} name detail=''
@@ -71,27 +82,44 @@ installed() {
   # Den technischen Namen nur zeigen, wenn er sich vom lesbaren unterscheidet (Groß-/Kleinschreibung egal).
   [[ "${name,,}" == "${id,,}" ]] || detail=$id
   [[ -z "$kind" ]] || detail="$kind${detail:+: $detail}"
-  prefix
-  printf '%s[Installed]%s  %s' "$C_GREEN" "$C_RESET" "$name"
-  [[ -z "$detail" ]] || printf ' %s(%s)%s' "$C_DIM" "$detail" "$C_RESET"
-  printf '\n'
+  COUNT_INSTALLED=$((COUNT_INSTALLED + 1))
+  tag "$C_GREEN" Installed
+  printf '%s%s%s%s\n' "$C_DIM" "$name" "${detail:+ ($detail)}" "$C_RESET"
 }
 
-# Etwas wurde eingestellt (grün), z. B.: [Applied]    Scintilla Theme
-applied() { prefix; printf '%s[Applied]%s    %s\n' "$C_GREEN" "$C_RESET" "$*"; }
+# Etwas wurde eingestellt (grün, Text grau), z. B.: [Applied]    Scintilla Theme
+applied() {
+  COUNT_APPLIED=$((COUNT_APPLIED + 1))
+  tag "$C_GREEN" Applied
+  printf '%s%s%s\n' "$C_DIM" "$*" "$C_RESET"
+}
 
-# Etwas wird gerade installiert (gelb). Argumente: ein oder mehrere technische Namen.
+# Etwas wird gerade installiert (gelb, Namen fett). Argumente: ein oder mehrere technische Namen.
 # Ausgabe z. B.: [Installing] MangoHud, GOverlay
 installing() {
-  local id names=()
+  local id names=() joined
   for id in "$@"; do names+=("$(name_of "$id")"); done
-  prefix
-  printf '%s[Installing]%s ' "$C_YELLOW" "$C_RESET"
-  (IFS=','; printf '%s\n' "${names[*]}" | sed 's/,/, /g')
+  printf -v joined '%s, ' "${names[@]}"
+  COUNT_INSTALLING=$((COUNT_INSTALLING + 1))
+  tag "$C_YELLOW" Installing
+  printf '%s%s%s\n' "$C_BOLD" "${joined%, }" "$C_RESET"
 }
 
-# Fehlermeldung: [Scintilla] [Error] Text (rot), danach Abbruch.
-die() { prefix >&2; printf '%s[Error]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
+# Nächster Schritt für Lukas nach dem Lauf (Klammer orange), z. B.: [Next]       Run 'claude' to sign in.
+next_step() { tag "$C_ORANGE" Next; printf '%s\n' "$*"; }
+
+# Zählt den Lauf zusammen: "3 installed · 5 applied · 40 already set up". Zahlen über 0 farbig, sonst grau.
+result_line() {
+  local c_new=$C_DIM c_set=$C_DIM
+  ((COUNT_INSTALLING == 0)) || c_new=$C_YELLOW
+  ((COUNT_APPLIED == 0)) || c_set=$C_GREEN
+  printf '%s%s installed%s · %s%s applied%s · %s%s already set up%s\n' \
+    "$c_new" "$COUNT_INSTALLING" "$C_RESET" "$c_set" "$COUNT_APPLIED" "$C_RESET" "$C_DIM" "$COUNT_INSTALLED" "$C_RESET"
+}
+
+# Fehlermeldung auf stderr: [Error] rot, Text fett, danach Abbruch.
+die() { { tag "$C_RED" Error; printf '%s%s%s\n' "$C_BOLD" "$*" "$C_RESET"; } >&2; exit 1; }
+
 # Gibt die Einträge einer gsettings-Liste aus, einen pro Zeile.
 # Aus "['a', 'b']" wird "a" und "b"; eine leere Liste ("@as []") ergibt nichts.
 list_items() {

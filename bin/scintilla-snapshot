@@ -3,7 +3,7 @@
 # Wird von steps/02-snapshots.sh nach /usr/local/sbin/scintilla-snapshot installiert; @KEEP@ und
 # @MIN_MINUTES@ ersetzt der Schritt durch die Einstellungen von dort.
 # Aufruf (als root): scintilla-snapshot [--manual] "<kommentar>"
-#   --manual: von Hand (App "Schnappschuss"): ohne Mindestabstand, Fenster bleibt am Ende offen.
+#   --manual: von Hand (App "Scintilla Snapshot"): ohne Mindestabstand, mit Kopfzeile und Liste, Fenster bleibt am Ende offen.
 # Aufrufer (apt-Hook, install.sh) werten Fehler nur aus und brechen nie ab.
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
@@ -18,9 +18,42 @@ readonly SNAPSHOT_DIR=/timeshift/snapshots
 # räumt das Skript auf; selbst in der Timeshift-App angelegte bleiben.
 readonly OUR_COMMENTS=("before apt" "before install.sh" manual scintilla)
 
+# Farben wie in scintilla-doctor, nur im Terminal (im apt-Hook landet die Ausgabe sonst mit Steuerzeichen im Log).
+if [[ -t 1 ]]; then
+  readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
+  readonly C_YELLOW=$'\033[1;38;2;232;184;109m' C_RED=$'\033[1;38;2;224;108;117m'
+  readonly C_DIM=$'\033[38;2;107;101;96m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+else
+  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_BOLD='' C_RESET=''
+fi
+
+# Breite der Trennlinien: Terminalbreite, höchstens 80; ohne Terminal 80.
+width=80
+if [[ -t 1 ]]; then width=$(tput cols 2>/dev/null || echo 80); ((width <= 80)) || width=80; fi
+
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
-log() { printf '[Scintilla] %s\n' "$*"; }
+# Klammer-Spalte jeder Zeile, 13 Zeichen breit wie in install.sh. Argumente: Farbe, Wort.
+tag() { printf '%s%-13s%s' "$1" "[$2]" "$C_RESET"; }
+
+# Trennlinie "── Titel ───…─── Zusatz" über die ganze Breite. Argumente: Titel, grauer Zusatz (optional).
+rule() {
+  local LC_ALL=C.UTF-8 extra=${2:+ $2} line fill
+  # Mit UTF-8 zählt ${#…} Zeichen statt Bytes (─ und · sind mehrere Bytes).
+  fill=$((width - ${#1} - 4 - ${#extra}))
+  ((fill >= 3)) || fill=3
+  printf -v line '%*s' "$fill" ''
+  printf '%s── %s %s%s%s%s\n' "$C_ORANGE" "$1" "${line// /─}" "$C_DIM" "$extra" "$C_RESET"
+}
+
+# Fehlermeldung auf stderr: [Error] rot, Text fett. Liegt Ausgabe von timeshift vor, folgt sie grau und eingerückt.
+error() {
+  {
+    tag "$C_RED" Error
+    printf '%s%s%s\n' "$C_BOLD" "$1" "$C_RESET"
+    if [[ -s "${output:-}" ]]; then printf '%s' "$C_DIM"; sed 's/^/  /' "$output"; printf '%s' "$C_RESET"; fi
+  } >&2
+}
 
 # Gibt die Namen aller Schnappschüsse aus, ältester zuerst (der Name ist der Zeitstempel).
 snapshots() {
@@ -32,14 +65,37 @@ snapshots() {
   done
 }
 
-# Wahr, wenn der Schnappschuss von uns stammt. Timeshift legt den Kommentar in info.json ab: "comments" : "…".
+# Gibt den Kommentar eines Schnappschusses aus. Timeshift legt ihn in info.json ab: "comments" : "…".
+comment_of() {
+  sed -nE 's/^[[:space:]]*"comments"[[:space:]]*:[[:space:]]*"(.*)"[[:space:]]*,?[[:space:]]*$/\1/p' "$SNAPSHOT_DIR/$1/info.json" 2>/dev/null
+}
+
+# Wahr, wenn der Schnappschuss von uns stammt (Kommentar eines unserer Aufrufer).
 is_ours() {
   local comment item
-  comment=$(sed -nE 's/^[[:space:]]*"comments"[[:space:]]*:[[:space:]]*"(.*)"[[:space:]]*,?[[:space:]]*$/\1/p' "$SNAPSHOT_DIR/$1/info.json" 2>/dev/null)
+  comment=$(comment_of "$1")
   for item in "${OUR_COMMENTS[@]}"; do
     [[ "$comment" == "$item" ]] && return 0
   done
   return 1
+}
+
+# Am Ende (auch nach Fehlern): temporäre Datei löschen; von Hand gestartet zusätzlich alle Schnappschüsse
+# zeigen (neuester zuerst) und das Fenster erst auf Enter schließen, damit die Meldungen lesbar bleiben.
+finish() {
+  local name
+  rm -f "$output"
+  [[ $manual == true ]] || return 0
+  printf '\n'
+  rule Snapshots
+  for name in $(snapshots | sort -r); do
+    if is_ours "$name"; then tag "$C_GREEN" Kept; else tag "$C_DIM" Other; fi
+    printf '%s %s%s%s\n' "$name" "$C_DIM" "$(comment_of "$name")" "$C_RESET"
+  done
+  printf '%s[?]%s %s%s%s ' "$C_ORANGE" "$C_RESET" "$C_BOLD" "Press Enter to close." "$C_RESET"
+  read -r _ || true
+  # Ohne Terminal erscheint die Eingabe nicht: Zeilenende nachtragen.
+  [[ -t 0 ]] || printf '\n'
 }
 
 # Wandelt einen Namen wie 2026-12-09_14-30-00 in Sekunden seit 1970 um.
@@ -47,29 +103,39 @@ to_epoch() { date -d "${1:0:10} ${1:11:2}:${1:14:2}:${1:17:2}" +%s 2>/dev/null; 
 
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
-[[ $EUID -eq 0 ]] || { log "scintilla-snapshot must run as root" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || { error "scintilla-snapshot must run as root"; exit 1; }
 
-# Von Hand gestartet: Fenster erst auf Enter schließen, auch bei Fehlern, damit die Meldung lesbar bleibt.
+# Von Hand gestartet (App "Scintilla Snapshot"): mit Kopfzeile; im apt-Hook und in install.sh nur Klammer-Zeilen.
 manual=false
 if [[ "${1:-}" == --manual ]]; then
   manual=true
   shift
-  trap 'read -rp "Press Enter to close. " _' EXIT
+  rule "Scintilla Snapshot" "keeps $KEEP · ${SNAPSHOT_DIR%/snapshots}"
 fi
+comment=${1:-scintilla}
+# Ausgabe von timeshift landet hier und erscheint nur bei einem Fehler.
+output=$(mktemp)
+trap finish EXIT
 
-command -v timeshift >/dev/null || { log "timeshift is not installed, skipping snapshot" >&2; exit 1; }
+command -v timeshift >/dev/null || { error "timeshift is not installed, skipping snapshot"; exit 1; }
 
 # Mindestabstand: neuester Schnappschuss noch frisch, dann nichts tun (gilt nicht von Hand).
 newest=$(snapshots | tail -n 1)
 if [[ $manual == false && -n "$newest" ]] && newest_epoch=$(to_epoch "$newest"); then
-  if (($(date +%s) - newest_epoch < MIN_MINUTES * 60)); then
-    log "Last snapshot $newest is younger than $MIN_MINUTES minutes, skipping"
+  age=$((($(date +%s) - newest_epoch) / 60))
+  if ((age < MIN_MINUTES)); then
+    tag "$C_DIM" Skipped
+    printf '%slast snapshot is %s minutes old (minimum %s)%s\n' "$C_DIM" "$age" "$MIN_MINUTES" "$C_RESET"
     exit 0
   fi
 fi
 
-log "Creating Timeshift snapshot: ${1:-scintilla}"
-timeshift --create --scripted --comments "${1:-scintilla}" || { log "Timeshift snapshot failed" >&2; exit 1; }
+tag "$C_YELLOW" Creating
+printf '%s%s%s\n' "$C_BOLD" "$comment" "$C_RESET"
+timeshift --create --scripted --comments "$comment" >"$output" 2>&1 || { error "Timeshift snapshot failed"; exit 1; }
+# Der neue Schnappschuss ist danach der neueste Ordner.
+tag "$C_GREEN" Created
+printf '%s %s%s%s\n' "$(snapshots | tail -n 1)" "$C_DIM" "$comment" "$C_RESET"
 
 # Älteste eigene löschen, bis höchstens KEEP eigene übrig sind.
 ours=()
@@ -77,7 +143,13 @@ for name in $(snapshots); do
   if is_ours "$name"; then ours+=("$name"); fi
 done
 for ((i = 0; i < ${#ours[@]} - KEEP; i++)); do
-  log "Deleting old snapshot ${ours[i]}"
-  timeshift --delete --snapshot "${ours[i]}" --scripted || log "Could not delete snapshot ${ours[i]}" >&2
+  # Kommentar vorher lesen, danach ist der Ordner weg.
+  old_comment=$(comment_of "${ours[i]}")
+  if timeshift --delete --snapshot "${ours[i]}" --scripted >"$output" 2>&1; then
+    tag "$C_DIM" Deleted
+    printf '%s %s%s%s\n' "${ours[i]}" "$C_DIM" "$old_comment" "$C_RESET"
+  else
+    error "Could not delete snapshot ${ours[i]}"
+  fi
 done
 exit 0

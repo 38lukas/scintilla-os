@@ -189,6 +189,7 @@ test_updates() {
 
 # Startet scintilla-snapshot auf einer Kopie der Fixture-Schnappschüsse mit einer timeshift-Attrappe.
 # Wie steps/02-snapshots.sh werden die Platzhalter ersetzt; dazu der Ordner und die root-Prüfung.
+# Argumente: Name eines zusätzlichen eigenen Schnappschusses (leer: keiner), danach die Argumente für den Helfer.
 # Gibt die Ausgabe aus; die timeshift-Aufrufe stehen danach in $TMP/timeshift.log.
 run_snapshot() {
   local dir="$TMP/snapshots" bin="$TMP/snapshot-bin"
@@ -213,23 +214,33 @@ EOF
     mkdir -p "$dir/$1"
     printf '{\n  "comments" : "My own",\n  "tags" : "O"\n}\n' >"$dir/$1/info.json"
   fi
-  PATH="$bin:$PATH" bash "$TMP/scintilla-snapshot" "before apt" 2>&1
+  PATH="$bin:$PATH" bash "$TMP/scintilla-snapshot" "${@:2}" </dev/null 2>&1
 }
 
 test_snapshot() {
   local out deletes
   # Fixtures: eigene am 01., 03., 04., 05.; fremde am 02. (eigener Kommentar) und 06. (leer).
   # Nach dem neuen sind es 5 eigene, also fallen die beiden ältesten eigenen weg.
-  out=$(run_snapshot) || return
+  out=$(run_snapshot "" "before apt") || return
   deletes=$(grep -- --delete "$TMP/timeshift.log" | sed -E 's/.*--snapshot ([^ ]+).*/\1/' | paste -sd ' ')
   check "snapshot: deletes only own oldest" "2026-11-01_10-00-00 2026-11-03_10-00-00" "$deletes"
   check "snapshot: creates one" 1 "$(grep -c -- '--create --scripted --comments before apt' "$TMP/timeshift.log")"
+  has_line "snapshot: deleted line" "$out" "[Deleted]    2026-11-01_10-00-00 before apt"
+  check "snapshot: created line" 1 "$(grep -cE '^\[Created\]    [0-9_-]{19} before apt$' <<<"$out")"
+  check "snapshot: no header without --manual" 0 "$(grep -c '^──' <<<"$out")"
 
   # Ein eigener Schnappschuss von gerade eben zählt für den Mindestabstand mit.
-  out=$(run_snapshot "$(date +%Y-%m-%d_%H-%M-%S)") || return
-  has_line "snapshot: minimum age counts foreign" "$(sed -E 's/snapshot [^ ]+ is/snapshot X is/' <<<"$out")" \
-    "[Scintilla] Last snapshot X is younger than 60 minutes, skipping"
+  out=$(run_snapshot "$(date +%Y-%m-%d_%H-%M-%S)" "before apt") || return
+  has_line "snapshot: minimum age counts foreign" "$(sed -E 's/is [0-9]+ minutes/is N minutes/' <<<"$out")" \
+    "[Skipped]    last snapshot is N minutes old (minimum 60)"
   check "snapshot: no timeshift call when too young" false "$([[ -e "$TMP/timeshift.log" ]] && echo true || echo false)"
+
+  # Von Hand: Kopfzeile, Liste neuester zuerst (eigene "Kept", fremde "Other") und Frage am Ende.
+  out=$(run_snapshot "" --manual manual) || return
+  has_line "snapshot manual: own kept" "$out" "[Kept]       2026-11-05_10-00-00 before apt"
+  has_line "snapshot manual: foreign listed" "$out" "[Other]      2026-11-06_10-00-00 "
+  has_line "snapshot manual: asks to close" "$out" "[?] Press Enter to close. "
+  check "snapshot manual: newest first" manual "$(grep -m1 -E '^\[(Kept|Other)\]' <<<"$out" | awk '{print $NF}')"
 }
 
 # ── Schritt 4: Markierte Blöcke in .bashrc und CLAUDE.md ─────────────────────
@@ -443,6 +454,30 @@ test_doctor() {
   check "doctor app: no clean question below limit" 0 "$(grep -c 'Clean up now' <<<"$out")"
 }
 
+# ── Schritt 8: Ausgabe von install.sh (lib/common.sh) ─────────────────────────
+
+test_output() {
+  local out
+  # Ohne Terminal: keine Farbcodes, Klammer-Spalte 13 Zeichen breit.
+  out=$(
+    . "$ROOT/lib/common.sh"
+    installed steam-installer
+    installed discord snap
+    applied "Scintilla Theme"
+    installing mangohud goverlay
+    log "Hello"
+    section Result
+    result_line
+  )
+  has_line "output: installed" "$out" "[Installed]  Steam (steam-installer)"
+  has_line "output: installed snap" "$out" "[Installed]  Discord (snap)"
+  has_line "output: applied" "$out" "[Applied]    Scintilla Theme"
+  has_line "output: installing" "$out" "[Installing] MangoHud, GOverlay"
+  has_line "output: info" "$out" "[Info]       Hello"
+  has_line "output: result counts" "$out" "1 installed · 1 applied · 2 already set up"
+  check "output: no color codes" 0 "$(grep -c $'\033' <<<"$out")"
+}
+
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 test_heroic
@@ -452,4 +487,5 @@ test_marked_block
 test_app_icons
 test_folder_color
 test_doctor
+test_output
 exit "$failed"

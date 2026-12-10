@@ -9,6 +9,8 @@
 
 # Abbrechen bei Fehlern (-e), unbekannten Variablen (-u) und Fehlern in Pipes (pipefail).
 set -euo pipefail
+# Der letzte Befehl einer Pipe läuft in dieser Shell (z. B. "sed … | install_if_changed"), damit die Zähler für "Result" stimmen.
+shopt -s lastpipe
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
@@ -100,10 +102,21 @@ run_area() {
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 main() {
-  local area
+  local area os='' areas
+  # Kopfzeile: Systemname (falls lesbar) und was dieser Lauf macht.
+  if [[ -r /etc/os-release ]]; then os=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-}"); fi
+  if [[ "${1:-}" == reset-theme ]]; then
+    areas="reset theme"
+  elif (($# == 0)); then
+    areas="all areas"
+  else
+    printf -v areas '%s, ' "$@"
+    areas=${areas%, }
+  fi
+  rule "Scintilla Install" "${os:+$os · }$areas"
+
   # Nur den Look zurücksetzen und beenden.
   if [[ "${1:-}" == reset-theme ]]; then
-    section System
     check_system
     section "Reset theme"
     reset_theme
@@ -119,8 +132,7 @@ main() {
     contains "$area" "${AREAS[@]}" || die "Unknown area: '$area'. Valid areas: ${AREAS[*]}"
   done
 
-  # Das System wird immer geprüft. Danach laufen die gewählten Bereiche in fester Reihenfolge.
-  section System
+  # Das System wird immer geprüft (der Name steht schon in der Kopfzeile). Danach laufen die gewählten Bereiche in fester Reihenfolge.
   check_system
   # Vor jeder Änderung ein Schnappschuss, sobald der Bereich snapshots eingerichtet ist. Fehler brechen nicht ab.
   if [[ -x "$SNAPSHOT_HELPER" ]]; then
@@ -133,26 +145,26 @@ main() {
     fi
   done
 
-  # Schlussmeldungen nur für die Bereiche, die gelaufen sind.
-  section Done
-  local msg=Done.
+  # Ergebnis und nächste Schritte, nur für die Bereiche, die gelaufen sind.
+  section Result
+  result_line
   if selected theme; then
-    msg+=" Close and reopen the terminal and apps to see the new look. Log out and back in for new GNOME extensions."
+    next_step "Close and reopen the terminal and apps to see the new look."
+    next_step "Log out and back in for new GNOME extensions."
   fi
   if selected claude; then
-    msg+=" Then run 'claude' to sign in."
+    next_step "Run 'claude' to sign in."
   fi
-  log "$msg"
   if [[ "$NVIDIA_DRIVER_NEW" == true ]]; then
-    log "Reboot to load the Nvidia driver."
+    next_step "Reboot to load the Nvidia driver."
     # Mit Secure Boot lädt der Treiber erst, wenn sein Schlüssel (MOK) beim Neustart eingetragen ist.
     if mokutil --sb-state 2>/dev/null | grep enabled >/dev/null; then
-      log "Secure Boot is on: after the reboot a blue 'Perform MOK management' screen appears. Choose 'Enroll MOK' and enter the password you set during the driver installation, otherwise the Nvidia driver will not load."
+      next_step "Secure Boot is on: after the reboot a blue 'Perform MOK management' screen appears. Choose 'Enroll MOK' and enter the password you set during the driver installation, otherwise the Nvidia driver will not load."
     fi
   fi
   if selected gaming; then
-    log "Then start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
-    log "Tip: set a game's Steam launch options to 'prime-run gamemoderun mangohud %command%' for Nvidia GPU, GameMode and FPS overlay."
+    next_step "Start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
+    next_step "Tip: set a game's Steam launch options to 'prime-run gamemoderun mangohud %command%' for Nvidia GPU, GameMode and FPS overlay."
   fi
 }
 
