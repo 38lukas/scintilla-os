@@ -11,9 +11,9 @@ readonly REPO="@REPO@"
 readonly NET_TIMEOUT=60
 
 if [[ -t 1 ]]; then
-  readonly C_ACCENT=$'\033[1;38;2;122;162;214m' C_GREEN=$'\033[1;38;2;159;203;143m'
-  readonly C_YELLOW=$'\033[1;38;2;230;194;122m'
-  readonly C_DIM=$'\033[38;2;94;102;114m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+  readonly C_ACCENT=$'\033[1;38;2;226;121;78m' C_GREEN=$'\033[1;38;2;169;188;133m'
+  readonly C_YELLOW=$'\033[1;38;2;230;203;120m'
+  readonly C_DIM=$'\033[38;2;107;101;96m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
   readonly C_ACCENT='' C_GREEN='' C_YELLOW='' C_DIM='' C_BOLD='' C_RESET=''
 fi

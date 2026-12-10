@@ -1,5 +1,5 @@
 # Scintilla OS, Schritt 9: Scintilla-Look für KDE Plasma anwenden (Bereich "theme").
-# Look: kühles Fast-Schwarz mit Eisblau. Palette unten anpassen und `bash install.sh theme` erneut starten.
+# Look: warmes Fast-Schwarz mit Terrakotta-Orange. Palette unten anpassen und `bash install.sh theme` erneut starten.
 # Zurück auf Breeze: bash install.sh reset-theme. Pakete entfernen: sudo pacman -Rns ttf-nunito ttf-jetbrains-mono fastfetch
 
 [[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh theme" >&2; exit 1; }
@@ -9,14 +9,15 @@
 readonly THEME_PACKAGES=(ttf-nunito ttf-jetbrains-mono fastfetch)
 
 # Kopien der Farben, bei Änderungen mitziehen: lib/common.sh, bin/scintilla-*, assets/fastfetch/config.jsonc, tools/*.py.
-readonly BASE='#0E1014' BG='#13161B' SURFACE='#1A1E24' OVERLAY='#2B313A'
-readonly FG='#E3E7ED' FG_MUTED='#A8B0BB' FG_DIM='#5E6672'
-readonly ACCENT='#7AA2D6' ACCENT_BRIGHT='#9BBCE5'
-# Abgedunkelter Akzent (40 % ACCENT auf BG) für Wechselhintergründe, wie das dunkle Blau in Breeze.
-readonly ACCENT_DARK='#3C4E66'
-readonly RED='#E67C85' GREEN='#9FCB8F' YELLOW='#E6C27A' BLUE='#8A8FE6' MAGENTA='#C792E0' CYAN='#6CC5BE'
-readonly RED_BRIGHT='#F09CA3' GREEN_BRIGHT='#B8DDAA' YELLOW_BRIGHT='#F0D59C' BLUE_BRIGHT='#A9ADF0'
-readonly MAGENTA_BRIGHT='#D9B0EC' CYAN_BRIGHT='#92D8D2' WHITE_BRIGHT='#F2F5F9'
+readonly BASE='#121110' BG='#171615' SURFACE='#1E1C1B' OVERLAY='#33302D'
+readonly FG='#E6E1D8' FG_MUTED='#B5ADA3' FG_DIM='#6B6560'
+readonly ACCENT='#E2794E' ACCENT_BRIGHT='#EC9A78'
+# Abgedunkelter Akzent (rund ein Drittel ACCENT auf BG) für Wechselhintergründe hinter hellem Text.
+readonly ACCENT_DARK='#5A3626'
+# YELLOW bewusst gelber als der Akzent, damit Warnungen sich vom Orange abheben.
+readonly RED='#E06C75' GREEN='#A9BC85' YELLOW='#E6CB78' BLUE='#7FA3C8' MAGENTA='#C3A6E8' CYAN='#7FB8B0'
+readonly RED_BRIGHT='#EB8C93' GREEN_BRIGHT='#BFD19C' YELLOW_BRIGHT='#F0DA9A' BLUE_BRIGHT='#9DBBD6'
+readonly MAGENTA_BRIGHT='#D4BDF0' CYAN_BRIGHT='#9DCFC8' WHITE_BRIGHT='#F0EBE3'
 
 readonly THEME_NAME=Scintilla
 readonly DEFAULT_COLOR_SCHEME=BreezeDark
@@ -64,7 +65,7 @@ readonly FASTFETCH_MARKER='// managed by scintilla-os'
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
-# Wandelt eine Hex-Farbe in RGB-Zahlen mit Trennzeichen um: '#7AA2D6' ';' -> '122;162;214'.
+# Wandelt eine Hex-Farbe in RGB-Zahlen mit Trennzeichen um: '#E2794E' ';' -> '226;121;78'.
 rgb() { printf '%d%s%d%s%d' "0x${1:1:2}" "$2" "0x${1:3:2}" "$2" "0x${1:5:2}"; }
 
 # Wahr, wenn die Schriftfamilie installiert ist.
@@ -83,7 +84,7 @@ color_group() {
 BackgroundAlternate=$(rgb "$3" ,)
 BackgroundNormal=$(rgb "$2" ,)
 DecorationFocus=$(rgb "$ACCENT" ,)
-DecorationHover=$(rgb "$ACCENT_BRIGHT" ,)
+DecorationHover=$(rgb "$ACCENT" ,)
 ForegroundActive=$(rgb "$ACCENT_BRIGHT" ,)
 ForegroundInactive=$(rgb "$FG_MUTED" ,)
 ForegroundLink=$(rgb "$BLUE" ,)
@@ -124,13 +125,13 @@ EOF
   color_group Complementary "$BASE" "$ACCENT_DARK"
   color_group Header "$BASE" "$BG"
   color_group 'Header][Inactive' "$BASE" "$BG"
-  # Auswahl: dunkler Text auf dem Akzent (Kontrast 7,2:1), heller Text wäre dort kaum lesbar.
+  # Auswahl: voller Akzent mit dunklem Text (Kontrast 6,3:1), auch im Wechselhintergrund; heller Text wäre dort kaum lesbar.
   cat <<EOF
 [Colors:Selection]
-BackgroundAlternate=$(rgb "$ACCENT_DARK" ,)
+BackgroundAlternate=$(rgb "$ACCENT" ,)
 BackgroundNormal=$(rgb "$ACCENT" ,)
 DecorationFocus=$(rgb "$ACCENT" ,)
-DecorationHover=$(rgb "$ACCENT_BRIGHT" ,)
+DecorationHover=$(rgb "$ACCENT" ,)
 ForegroundActive=$(rgb "$BASE" ,)
 ForegroundInactive=$(rgb "$OVERLAY" ,)
 ForegroundLink=$(rgb "$BASE" ,)
@@ -247,7 +248,7 @@ install_theme_packages() { install_packages "${THEME_PACKAGES[@]}"; }
 
 # ── Schritt 9.1: Farbschema ──────────────────────────────────────────────────
 
-# Legt das Farbschema Scintilla an und wählt es aus; Breeze-Ordner folgen seiner Akzentfarbe von selbst.
+# Legt das Farbschema Scintilla an, wählt es aus und setzt die Akzentfarbe (orange Breeze-Ordner).
 apply_color_scheme() {
   local accent changed=0
   [[ -f "$COLOR_SCHEME_FILE" && "$(<"$COLOR_SCHEME_FILE")" == "$(color_scheme)" ]] || changed=1
@@ -267,9 +268,9 @@ apply_color_scheme() {
   else
     installed "Color scheme: $THEME_NAME"
   fi
-  # Eine von Hand gewählte Akzentfarbe würde den Akzent des Schemas überdecken.
+  # Akzentfarbe ausdrücklich setzen: Breeze-Ordner und -Bedienelemente folgen ihr, eine fremde würde den Akzent überdecken.
   accent=$(kreadconfig6 --file kdeglobals --group General --key AccentColor)
-  if [[ -n "$accent" && "$accent" != "$(rgb "$ACCENT" ,)" ]]; then
+  if [[ "$accent" != "$(rgb "$ACCENT" ,)" ]]; then
     plasma-apply-colorscheme --accent-color "$ACCENT" >/dev/null
     applied "Accent color: $ACCENT"
   fi

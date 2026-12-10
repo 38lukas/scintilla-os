@@ -446,7 +446,7 @@ EOF
 #!/bin/sh
 echo "plasma-apply-colorscheme \$*" >>"$log"
 case "\$1" in
-  --accent-color) echo 122,162,214 >"$store/kdeglobals|General|AccentColor|" ;;
+  --accent-color) echo 226,121,78 >"$store/kdeglobals|General|AccentColor|" ;;
   *) echo "\$1" >"$store/kdeglobals|General|ColorScheme|" ;;
 esac
 EOF
@@ -472,21 +472,21 @@ test_theme() {
   printf 'mine\n' >"$home/.bashrc"
 
   out=$(eval "$load"; apply_theme)
-  has_line "theme: color scheme has the accent" "$(<"$home/.local/share/color-schemes/Scintilla.colors")" "BackgroundNormal=122,162,214"
+  has_line "theme: color scheme has the accent" "$(<"$home/.local/share/color-schemes/Scintilla.colors")" "BackgroundNormal=226,121,78"
   has_line "theme: color scheme is named" "$(<"$home/.local/share/color-schemes/Scintilla.colors")" "ColorScheme=Scintilla"
   has_line "theme: color scheme selected" "$(<"$log")" "plasma-apply-colorscheme Scintilla"
-  check "theme: unset accent color stays unset" 0 "$(grep -c -- '--accent-color' "$log")"
+  has_line "theme: unset accent color is set" "$(<"$log")" "plasma-apply-colorscheme --accent-color #E2794E"
   has_line "theme: UI font" "$(<"$store/kdeglobals|General|font|")" "Nunito,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
   has_line "theme: monospace font" "$(<"$store/kdeglobals|General|fixed|")" "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
   has_line "theme: cursor inherits Breeze" "$(<"$home/.icons/Scintilla/index.theme")" "Inherits=breeze_cursors"
   has_line "theme: cursor selected" "$(<"$log")" "plasma-apply-cursortheme Scintilla"
-  has_line "theme: Konsole colors" "$(<"$home/.local/share/konsole/Scintilla.colorscheme")" "Color=19,22,27"
+  has_line "theme: Konsole colors" "$(<"$home/.local/share/konsole/Scintilla.colorscheme")" "Color=23,22,21"
   has_line "theme: Konsole profile uses the scheme" "$(<"$home/.local/share/konsole/Scintilla.profile")" "ColorScheme=Scintilla"
   has_line "theme: Konsole default profile set when empty" "$(<"$store/konsolerc|Desktop_Entry|DefaultProfile|")" "Scintilla.profile"
   check "theme: app icon copied" 0 "$(cmp "$ROOT/assets/icons/apps/scintilla-dolphin.png" "$home/.local/share/icons/hicolor/512x512/apps/scintilla-dolphin.png"; echo $?)"
   check "theme: prompt block keeps own lines" "mine||# >>> scintilla-os prompt >>>" "$(head -n 3 "$home/.bashrc" | paste -sd '|')"
   has_line "theme: prompt greets in the first shell only" "$(<"$home/.bashrc")" 'if [[ $SHLVL -eq 1 ]] && command -v fastfetch >/dev/null; then fastfetch; fi'
-  check "theme: prompt has the accent user" 1 "$(grep -c '^PS1=.*38;2;155;188;229m' "$home/.bashrc")"
+  check "theme: prompt has the accent user" 1 "$(grep -c '^PS1=.*38;2;236;154;120m' "$home/.bashrc")"
   has_line "theme: fastfetch config has the marker" "$(head -n 1 "$home/.config/fastfetch/config.jsonc")" "// managed by scintilla-os"
   has_line "theme: panel reported" "$out" "[Applied]    Panel: start icon, pinned apps"
   check "theme: panel script never rebuilds or removes" 0 "$(grep -cE 'new Panel|loadTemplate|loadSerializedLayout|remove\(|resetLayout|lookandfeel' "$store/panel.js")"
@@ -527,7 +527,7 @@ test_theme() {
   echo 61,174,233 >"$store/kdeglobals|General|AccentColor|"
   out=$(eval "$load"; apply_konsole; apply_color_scheme)
   has_line "theme: foreign Konsole default profile is kept" "$(<"$store/konsolerc|Desktop_Entry|DefaultProfile|")" "Other.profile"
-  has_line "theme: foreign accent color is replaced" "$(<"$log")" "plasma-apply-colorscheme --accent-color #7AA2D6"
+  has_line "theme: foreign accent color is replaced" "$(<"$log")" "plasma-apply-colorscheme --accent-color #E2794E"
 
   out=$(eval "$load"; reset_theme; reset_theme)
   check "reset: scheme, cursor, fonts" "BreezeDark|breeze_cursors|no|no" \

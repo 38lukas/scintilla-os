@@ -28,7 +28,7 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.
 - `apps`: Google Chrome und VS Code (AUR), Discord sowie Crunchyroll und Netflix als Web-Apps im App-Menü. Dazu die Apps „Scintilla Doctor“ und „Scintilla Install“ (siehe unten) und `pacman-contrib` für deren Werkzeuge `checkupdates` und `paccache`.
 - `gaming`: Steam, Heroic Games Launcher (AUR), GameMode und MangoHud. Nimmt den Benutzer in die Gruppe `gamemode` auf und startet Steam und Heroic mit `prime-run` auf der Nvidia-Karte (eigene Starter in `~/.local/share/applications`). Braucht multilib aus `system`.
-- `theme`: der Scintilla-Look, kühles Fast-Schwarz mit Eisblau (siehe unten). Danach ab- und wieder anmelden.
+- `theme`: der Scintilla-Look, warmes Fast-Schwarz mit Terrakotta-Orange (siehe unten). Danach ab- und wieder anmelden.
 
 Wie man etwas wieder entfernt, steht jeweils oben in der Datei des Bereichs in `steps/`.
 
@@ -72,13 +72,13 @@ Wieder entfernen: siehe oben in `steps/08-snapshots.sh`, dann `sudo rm /usr/loca
 
 `bash install.sh theme` richtet den Look für KDE Plasma ein. Die Palette steht oben in `steps/07-theme.sh`.
 
-- **Farben**: Farbschema „Scintilla“ in `~/.local/share/color-schemes`, ausgewählt mit `plasma-apply-colorscheme`. Die Icons bleiben Breeze, ihre Ordner folgen der Akzentfarbe des Schemas.
+- **Farben**: Farbschema „Scintilla“ in `~/.local/share/color-schemes`, ausgewählt mit `plasma-apply-colorscheme`; Auswahl, Hover und Fokus im vollen Orange. Die Akzentfarbe wird ausdrücklich auf das Orange gesetzt, die Breeze-Icons bleiben, ihre Ordner werden damit orange.
 - **Schriften**: Nunito für die Oberfläche, JetBrains Mono als Festbreitenschrift (`ttf-nunito`, `ttf-jetbrains-mono`).
-- **Mauszeiger**: Zeiger-Theme „Scintilla“ (dunkel mit eisblauem Rand, gezeichnet von `tools/make-cursors.py`) in `~/.icons/Scintilla` (Plasma unter Wayland sucht Mauszeiger nicht in `~/.local/share/icons`).
+- **Mauszeiger**: Zeiger-Theme „Scintilla“ (dunkel mit orangem Rand, gezeichnet von `tools/make-cursors.py`) in `~/.icons/Scintilla` (Plasma unter Wayland sucht Mauszeiger nicht in `~/.local/share/icons`).
 - **Konsole**: Farbschema und Profil „Scintilla“ in `~/.local/share/konsole`. Standardprofil wird es nur, wenn noch kein anderes gewählt ist.
 - **App-Icons**: eigene Icons für Dolphin, Konsole, Systemeinstellungen und Systemmonitor (`assets/icons/apps/`). Dafür liegt je eine Kopie des Starters mit `Icon=scintilla-…` in `~/.local/share/applications`.
 - **Leiste**: Der Startknopf bekommt den Scintilla-Funken; Claude, Konsole, Steam und Discord werden angeheftet, falls sie fehlen. Die Leiste wird nie neu aufgebaut, vorhandene Pins bleiben, wo sie sind.
-- **Terminal**: eisblauer Prompt als markierter Block in `~/.bashrc`; `fastfetch` begrüßt in jedem neuen Terminal mit Logo und Systemdaten (`~/.config/fastfetch`).
+- **Terminal**: oranger Prompt als markierter Block in `~/.bashrc`; `fastfetch` begrüßt in jedem neuen Terminal mit Logo und Systemdaten (`~/.config/fastfetch`).
 
 Farbschema, Mauszeiger und Leiste brauchen eine laufende Plasma-Sitzung, sonst überspringt das Skript sie. Hintergrundbild und Fenster-Effekte fasst es nicht an.
 

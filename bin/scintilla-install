@@ -9,7 +9,7 @@ set -uo pipefail
 readonly REPO="@REPO@"
 
 if [[ -t 1 ]]; then
-  readonly C_ACCENT=$'\033[1;38;2;122;162;214m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+  readonly C_ACCENT=$'\033[1;38;2;226;121;78m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
   readonly C_ACCENT='' C_BOLD='' C_RESET=''
 fi

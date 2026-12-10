@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt das Mauszeiger-Theme "Scintilla" nach assets/cursors/Scintilla.
 
-Dunkle Zeiger mit eisblauem Rand, passend zur Palette in steps/07-theme.sh.
+Dunkle Zeiger mit orangem Rand, passend zur Palette in steps/07-theme.sh.
 Läuft nur beim Entwickeln (braucht numpy, für die Vorschau auch Pillow); das Ergebnis
 liegt im Repo, install.sh kopiert es nur. Aufruf: python3 tools/make-cursors.py [vorschau.png]
 """
@@ -16,8 +16,8 @@ import numpy as np
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'cursors', 'Scintilla')
-FILL = (0x13, 0x16, 0x1B)    # BG
-EDGE = (0x7A, 0xA2, 0xD6)    # ACCENT
+FILL = (0x17, 0x16, 0x15)    # BG
+EDGE = (0xE2, 0x79, 0x4E)    # ACCENT
 SIZES = (24, 32, 48, 64)      # Pixelgrößen; GNOME wählt je nach Bildschirm-Skalierung
 UNIT = 32                    # Alle Formen sind auf einer Fläche von 32 x 32 Einheiten gezeichnet
 BORDER = 1.5                 # Randbreite in Einheiten
@@ -173,7 +173,7 @@ def preview(path):
     from PIL import Image
     cell, names = 96, list(CURSORS)
     sheet = Image.new('RGB', (cell * 7, cell * 2 * 2), FILL)
-    for bg_i, bg in enumerate([(0x2B, 0x31, 0x3A), (0xF2, 0xF5, 0xF9)]):
+    for bg_i, bg in enumerate([(0x33, 0x30, 0x2D), (0xF0, 0xEB, 0xE3)]):
         for i, name in enumerate(names):
             x, y = (i % 7) * cell, (bg_i * 2 + i // 7) * cell
             sheet.paste(bg, (x, y, x + cell, y + cell))
@@ -190,7 +190,7 @@ def main():
     os.makedirs(cur)
     # Inherits: Zeiger, die wir nicht zeichnen (z. B. Zoom), kommen aus Plasmas breeze_cursors.
     with open(os.path.join(OUT, 'index.theme'), 'w', encoding='utf-8') as f:
-        f.write('[Icon Theme]\nName=Scintilla\nComment=Dark cursors with an ice blue outline\nInherits=breeze_cursors\n')
+        f.write('[Icon Theme]\nName=Scintilla\nComment=Dark cursors with an orange outline\nInherits=breeze_cursors\n')
     for name, (frames, hot, aliases) in CURSORS.items():
         with open(os.path.join(cur, name), 'wb') as f:
             f.write(xcursor(frames, hot))

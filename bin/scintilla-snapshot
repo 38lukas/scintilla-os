@@ -17,7 +17,7 @@ readonly SYSROOT=""
 readonly CMDLINE_FILE=$SYSROOT/proc/cmdline
 
 if [[ -t 1 ]]; then
-  readonly C_ACCENT=$'\033[1;38;2;122;162;214m' C_RED=$'\033[1;38;2;230;124;133m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+  readonly C_ACCENT=$'\033[1;38;2;226;121;78m' C_RED=$'\033[1;38;2;224;108;117m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
   readonly C_ACCENT='' C_RED='' C_BOLD='' C_RESET=''
 fi

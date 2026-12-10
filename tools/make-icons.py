@@ -3,7 +3,7 @@
 # Aufruf: python3 tools/make-icons.py   (Farben wie die Palette in steps/07-theme.sh)
 import sys
 out = sys.argv[1] if len(sys.argv) > 1 else "assets/icons"
-O, BASE, TILE, RIM = '#7AA2D6', '#0E1014', '#1A1E24', '#2B313A'
+O, BASE, TILE, RIM = '#E2794E', '#121110', '#1E1C1B', '#33302D'
 
 def star(x, y, s):
     w = s * 0.18
