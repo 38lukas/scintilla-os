@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt das Mauszeiger-Theme "Scintilla" nach assets/cursors/Scintilla.
 
-Dunkle Zeiger mit orangem Rand, passend zur Palette in steps/07-theme.sh.
+Dunkle Zeiger mit eisblauem Rand, passend zur Palette in steps/07-theme.sh.
 Läuft nur beim Entwickeln (braucht numpy, für die Vorschau auch Pillow); das Ergebnis
 liegt im Repo, install.sh kopiert es nur. Aufruf: python3 tools/make-cursors.py [vorschau.png]
 """
@@ -16,8 +16,8 @@ import numpy as np
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'cursors', 'Scintilla')
-FILL = (0x17, 0x16, 0x15)    # BG
-EDGE = (0xD9, 0x77, 0x57)    # ORANGE
+FILL = (0x13, 0x16, 0x1B)    # BG
+EDGE = (0x7A, 0xA2, 0xD6)    # ACCENT
 SIZES = (24, 32, 48, 64)      # Pixelgrößen; GNOME wählt je nach Bildschirm-Skalierung
 UNIT = 32                    # Alle Formen sind auf einer Fläche von 32 x 32 Einheiten gezeichnet
 BORDER = 1.5                 # Randbreite in Einheiten
@@ -106,7 +106,7 @@ MOVE = union(double_arrow(12, 4), rot(double_arrow(12, 4), 90))
 FORBIDDEN = union(ring((16, 16), 8.6, 1.5), capsule((10.2, 10.2), (21.8, 21.8), 1.3))
 
 def spinner(c, r, dot, frame, frames=8):
-    """Punktekreis; der Punkt `frame` und sein Nachläufer sind orange gefüllt. Ergibt die Ebenen eines Bildes."""
+    """Punktekreis; der Punkt `frame` und sein Nachläufer sind im Akzent gefüllt. Ergibt die Ebenen eines Bildes."""
     pos = [(c[0] + r * math.sin(2 * math.pi * i / frames), c[1] - r * math.cos(2 * math.pi * i / frames)) for i in range(frames)]
     hot = {frame % frames, (frame - 1) % frames}
     return [(union(*[circle(p, dot) for p in pos]), FILL, EDGE),
@@ -172,8 +172,8 @@ def xcursor(frames, hot):
 def preview(path):
     from PIL import Image
     cell, names = 96, list(CURSORS)
-    sheet = Image.new('RGB', (cell * 7, cell * 2 * 2), (0x17, 0x16, 0x15))
-    for bg_i, bg in enumerate([(0x2A, 0x28, 0x26), (0xF0, 0xEB, 0xE3)]):
+    sheet = Image.new('RGB', (cell * 7, cell * 2 * 2), FILL)
+    for bg_i, bg in enumerate([(0x2B, 0x31, 0x3A), (0xF2, 0xF5, 0xF9)]):
         for i, name in enumerate(names):
             x, y = (i % 7) * cell, (bg_i * 2 + i // 7) * cell
             sheet.paste(bg, (x, y, x + cell, y + cell))
@@ -188,9 +188,9 @@ def main():
     cur = os.path.join(OUT, 'cursors')
     shutil.rmtree(OUT, ignore_errors=True)
     os.makedirs(cur)
-    # Inherits: Zeiger, die wir nicht zeichnen (z. B. Zoom), kommen aus Ubuntus Yaru.
+    # Inherits: Zeiger, die wir nicht zeichnen (z. B. Zoom), kommen aus Plasmas breeze_cursors.
     with open(os.path.join(OUT, 'index.theme'), 'w', encoding='utf-8') as f:
-        f.write('[Icon Theme]\nName=Scintilla\nComment=Dark cursors with an orange outline\nInherits=Yaru\n')
+        f.write('[Icon Theme]\nName=Scintilla\nComment=Dark cursors with an ice blue outline\nInherits=breeze_cursors\n')
     for name, (frames, hot, aliases) in CURSORS.items():
         with open(os.path.join(cur, name), 'wb') as f:
             f.write(xcursor(frames, hot))

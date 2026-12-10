@@ -5,11 +5,11 @@
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
 if [[ -t 1 ]]; then
-  readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
-  readonly C_YELLOW=$'\033[1;38;2;232;184;109m' C_RED=$'\033[1;38;2;224;108;117m'
-  readonly C_DIM=$'\033[38;2;107;101;96m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+  readonly C_ACCENT=$'\033[1;38;2;122;162;214m' C_GREEN=$'\033[1;38;2;159;203;143m'
+  readonly C_YELLOW=$'\033[1;38;2;230;194;122m' C_RED=$'\033[1;38;2;230;124;133m'
+  readonly C_DIM=$'\033[38;2;94;102;114m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
-  readonly C_ORANGE='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_BOLD='' C_RESET=''
+  readonly C_ACCENT='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_BOLD='' C_RESET=''
 fi
 
 RULE_WIDTH=80
@@ -33,6 +33,9 @@ declare -rA DISPLAY_NAMES=(
   [visual-studio-code-bin]="Visual Studio Code" [gamemode]=GameMode [lib32-gamemode]="GameMode (32-bit)"
   [mangohud]=MangoHud [lib32-mangohud]="MangoHud (32-bit)" [heroic-games-launcher-bin]="Heroic Games Launcher"
   [pacman-contrib]="pacman tools (checkupdates, paccache)"
+  [snapper]=Snapper [snap-pac]="snap-pac (snapshots around pacman)" [grub-btrfs]="grub-btrfs (snapshots in the GRUB menu)"
+  [inotify-tools]="inotify-tools (for grub-btrfsd)"
+  [ttf-nunito]="Nunito font" [ttf-jetbrains-mono]="JetBrains Mono font" [fastfetch]=fastfetch
 )
 
 readonly USER_ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
@@ -54,7 +57,7 @@ rule() {
   fill=$((RULE_WIDTH - ${#1} - 4 - ${#extra}))
   ((fill >= 3)) || fill=3
   printf -v line '%*s' "$fill" ''
-  printf '%s── %s %s%s%s%s\n' "$C_ORANGE" "$1" "${line// /─}" "$C_DIM" "$extra" "$C_RESET"
+  printf '%s── %s %s%s%s%s\n' "$C_ACCENT" "$1" "${line// /─}" "$C_DIM" "$extra" "$C_RESET"
 }
 
 # Gibt die Überschrift eines Bereichs aus.
@@ -89,7 +92,7 @@ installing() {
 }
 
 # Gibt einen nächsten Schritt für nach dem Lauf aus.
-next_step() { tag "$C_ORANGE" Next; printf '%s\n' "$*"; }
+next_step() { tag "$C_ACCENT" Next; printf '%s\n' "$*"; }
 
 # Gibt die Zähler des Laufs als Ergebniszeile aus.
 result_line() {

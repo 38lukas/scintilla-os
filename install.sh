@@ -9,9 +9,9 @@ shopt -s lastpipe
 
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-readonly AREAS=(base system debloat claude apps gaming)
+readonly AREAS=(base system snapshots debloat claude apps gaming theme)
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [system]=System [debloat]=Debloat [claude]=Claude [apps]=Apps [gaming]=Gaming
+  [base]="Base packages" [system]=System [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [apps]=Apps [gaming]=Gaming [theme]=Theme
 )
 SELECTED_AREAS=()
 
@@ -59,6 +59,12 @@ run_area() {
       install_desktop_services
       install_fonts
       enable_btrfs_compression
+      # Läuft auch "snapshots", erzeugt erst dieser Bereich grub.cfg neu, damit es nur einmal passiert.
+      selected snapshots || update_grub
+      ;;
+    snapshots)
+      setup_snapshots
+      install_snapshot_app
       update_grub
       ;;
     debloat) remove_bloat ;;
@@ -79,6 +85,10 @@ run_area() {
       join_gamemode_group
       setup_nvidia_launchers
       ;;
+    theme)
+      install_theme_packages
+      apply_theme
+      ;;
   esac
 }
 
@@ -88,7 +98,9 @@ run_area() {
 main() {
   local area os='' areas
   if [[ -r /etc/os-release ]]; then os=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-}"); fi
-  if (($# == 0)); then
+  if [[ "${1:-}" == reset-theme ]]; then
+    areas="reset theme"
+  elif (($# == 0)); then
     areas="all areas"
   else
     printf -v areas '%s, ' "$@"
@@ -96,6 +108,15 @@ main() {
   fi
   rule "Scintilla Install" "${os:+$os · }$areas"
 
+  if [[ "${1:-}" == reset-theme ]]; then
+    check_system
+    section "Reset theme"
+    reset_theme
+    section Result
+    result_line
+    next_step "Log out and back in: fonts and app icons return to the Plasma defaults everywhere after that."
+    return
+  fi
   if (($# == 0)); then
     SELECTED_AREAS=("${AREAS[@]}")
   else
@@ -106,6 +127,7 @@ main() {
   done
 
   check_system
+  snapshot_before_install
   for area in "${AREAS[@]}"; do
     if selected "$area"; then
       section "${AREA_TITLES[$area]}"
@@ -115,8 +137,8 @@ main() {
 
   section Result
   result_line
+  if ((SYSTEM_REBOOT_NEEDED)); then next_step "Reboot to load the new kernel, drivers and boot settings."; fi
   if selected system; then
-    if ((SYSTEM_REBOOT_NEEDED)); then next_step "Reboot to load the new kernel and drivers."; fi
     if has_nvidia && secure_boot_enabled; then
       next_step "Disable Secure Boot in the BIOS: the DKMS-built Nvidia module is unsigned and will not load with it."
     fi
@@ -131,6 +153,9 @@ main() {
     fi
     next_step "Start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
     next_step "Tip: set a game's Steam launch options to 'gamemoderun mangohud %command%' for GameMode and the FPS overlay."
+  fi
+  if selected theme; then
+    next_step "Log out and back in: fonts, cursor and app icons apply everywhere after that."
   fi
 }
 

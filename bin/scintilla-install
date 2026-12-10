@@ -9,16 +9,16 @@ set -uo pipefail
 readonly REPO="@REPO@"
 
 if [[ -t 1 ]]; then
-  readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+  readonly C_ACCENT=$'\033[1;38;2;122;162;214m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
 else
-  readonly C_ORANGE='' C_BOLD='' C_RESET=''
+  readonly C_ACCENT='' C_BOLD='' C_RESET=''
 fi
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
 # Stellt eine Frage und legt die Antwort in $answer ab (Frage, Tasten; leer: nur Enter).
 ask() {
-  printf '%s[?]%s %s%s%s%s ' "$C_ORANGE" "$C_RESET" "$C_BOLD" "$1" "$C_RESET" "${2:+ [$2]}"
+  printf '%s[?]%s %s%s%s%s ' "$C_ACCENT" "$C_RESET" "$C_BOLD" "$1" "$C_RESET" "${2:+ [$2]}"
   answer=""
   read -r answer || true
   [[ -t 0 ]] || printf '%s\n' "$answer"

@@ -23,10 +23,12 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 
 - `base`: aktualisiert das System, installiert Grundpakete (`curl`, `git`, `base-devel`, `konsole`, Dateimanager `dolphin`) und den AUR-Helfer `paru`.
 - `system`: Kernel und Treiber für den Laptop: `linux-zen`, Microcode und Firmware, Intel- und Nvidia-Grafik (`nvidia-open-dkms`), Scheduler `scx_lavd`, multilib, schnelle Spiegelserver, Windows im GRUB-Menü, Bluetooth, Energieprofile und Schriften. Danach neu starten.
+- `snapshots`: Schnappschüsse von `/` mit Snapper, vor jedem Paket-Update und im GRUB-Menü startbar (siehe unten). Braucht btrfs mit dem Subvolume `@` als `/`, sonst überspringt sich der Bereich.
 - `debloat`: entfernt Überflüssiges (derzeit `discover`). Zurückholen: `sudo pacman -S <paket>`.
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.
 - `apps`: Google Chrome und VS Code (AUR), Discord sowie Crunchyroll und Netflix als Web-Apps im App-Menü. Dazu die Apps „Scintilla Doctor“ und „Scintilla Install“ (siehe unten) und `pacman-contrib` für deren Werkzeuge `checkupdates` und `paccache`.
 - `gaming`: Steam, Heroic Games Launcher (AUR), GameMode und MangoHud. Nimmt den Benutzer in die Gruppe `gamemode` auf und startet Steam und Heroic mit `prime-run` auf der Nvidia-Karte (eigene Starter in `~/.local/share/applications`). Braucht multilib aus `system`.
+- `theme`: der Scintilla-Look, kühles Fast-Schwarz mit Eisblau (siehe unten). Danach ab- und wieder anmelden.
 
 Wie man etwas wieder entfernt, steht jeweils oben in der Datei des Bereichs in `steps/`.
 
@@ -41,7 +43,7 @@ Der Bereich `apps` installiert die Befehle `scintilla-doctor`, `scintilla-update
 - **Kernel**: läuft der Zen-Kernel. **Reboot**: Neustart nötig, wenn der laufende Kernel oder der geladene Nvidia-Treiber nicht mehr der installierte ist. **Bootloader**: GRUB vorhanden, `grub.cfg` nicht älter als `/etc/default/grub`.
 - **Storage**: freier Platz auf `/` und `/home`. **Btrfs**: Gerätefehler (`btrfs device stats`) und fehlende `compress`-Option. **Swap**: zram oder Swap aktiv.
 - **Scheduler**: sched_ext-Scheduler (`scx_lavd`) aktiv. **Services**, **User units**: fehlgeschlagene Units des Systems und des Benutzers.
-- **Snapshots**: Anzahl und Alter aus `snapper list`; ohne Snapper „not set up“.
+- **Snapshots**: Anzahl und Alter aus `snapper list` (WARN, wenn der neueste älter als 7 Tage ist, `grub-btrfsd` nicht läuft oder der initramfs-Hook `grub-btrfs-overlayfs` fehlt); ohne Snapper „not set up“.
 - **Updates**: offene Updates aus `checkupdates` (fragt die Server ohne sudo; ohne `pacman-contrib` oder Netz der Stand des letzten `pacman -Sy`) und `paru -Qua` (AUR). **Mirrors**: Mirrorliste älter als 14 Tage. **Pacnew**: `.pacnew`- und `.pacsave`-Dateien in `/etc`. **WiFi**: `wireless-regdb` installiert.
 - **Journal**: Fehlerzeilen seit dem Start (WARN ab 20); die harmlosen „ACPI BIOS Error“-Zeilen der Gigabyte-Firmware zählen nicht mit.
 
@@ -53,12 +55,39 @@ Die App „Scintilla Doctor“ (`scintilla-doctor --app`) zeigt nach den Prüfun
 
 Wieder entfernen: `sudo rm /usr/local/bin/scintilla-{doctor,updates,install}`, dann `rm ~/.local/share/applications/scintilla-{doctor,install}.desktop ~/.local/share/icons/hicolor/scalable/apps/scintilla-{doctor,install}.svg`
 
+## Schnappschüsse
+
+`bash install.sh snapshots` richtet Snapper für `/` ein (nicht für `/home`): Pakete `snapper`, `snap-pac`, `grub-btrfs` und `inotify-tools`. Die Einstellungen stehen oben in `steps/08-snapshots.sh`.
+
+- **Ablage**: eigenes Subvolume `@snapshots` auf der obersten Ebene, eingehängt unter `/.snapshots` (eigene Zeile in `/etc/fstab`). Liegt unter `/.snapshots` schon etwas anderes, ändert das Skript nichts und meldet das.
+- **Wann**: vor und nach jedem pacman-Lauf (`snap-pac`), einmal täglich (drei Tage bleiben), vor jedem Lauf von `install.sh` (höchstens einer pro Stunde) und von Hand mit der App „Scintilla Snapshot“. Von den pacman- und `install.sh`-Schnappschüssen bleiben die 10 neuesten, von den wichtigen (Kernel-Updates, von Hand) die 5 neuesten. „Scintilla baseline“ vom ersten Lauf bleibt, bis man ihn löscht (`sudo snapper -c root delete <Nummer>`).
+- **Starten**: `grub-btrfsd` hält das GRUB-Untermenü „Arch Linux snapshots“ aktuell. Ein so gestarteter Schnappschuss ist nur lesbar, Änderungen landen im Arbeitsspeicher (initramfs-Hook `grub-btrfs-overlayfs`) und sind nach dem Neustart weg.
+- **Befehl** `scintilla-snapshot`: ohne Argument die Liste, `create [Beschreibung]` legt einen an, `restore <Nummer>` spielt einen zurück.
+
+`scintilla-snapshot restore <Nummer>` zeigt zuerst, was passiert, und fragt nach. Dann benennt es das Subvolume `@` in `@old-<Datum>` um und legt eine beschreibbare Kopie des Schnappschusses als neues `@` an; nach dem Neustart läuft das System in diesem Stand. Das geht auch aus einem im GRUB-Menü gestarteten Schnappschuss. Gelöscht wird nichts: `@old-<Datum>` bleibt, bis man es mit dem angezeigten Befehl selbst entfernt. `snapper rollback` passt hier nicht, weil GRUB fest `rootflags=subvol=@` startet.
+
+Wieder entfernen: siehe oben in `steps/08-snapshots.sh`, dann `sudo rm /usr/local/bin/scintilla-snapshot` und `rm ~/.local/share/applications/scintilla-snapshot.desktop ~/.local/share/icons/hicolor/scalable/apps/scintilla-snapshot.svg`
+
+## Theme: der Scintilla-Look
+
+`bash install.sh theme` richtet den Look für KDE Plasma ein. Die Palette steht oben in `steps/07-theme.sh`.
+
+- **Farben**: Farbschema „Scintilla“ in `~/.local/share/color-schemes`, ausgewählt mit `plasma-apply-colorscheme`. Die Icons bleiben Breeze, ihre Ordner folgen der Akzentfarbe des Schemas.
+- **Schriften**: Nunito für die Oberfläche, JetBrains Mono als Festbreitenschrift (`ttf-nunito`, `ttf-jetbrains-mono`).
+- **Mauszeiger**: Zeiger-Theme „Scintilla“ (dunkel mit eisblauem Rand, gezeichnet von `tools/make-cursors.py`) in `~/.icons/Scintilla` (Plasma unter Wayland sucht Mauszeiger nicht in `~/.local/share/icons`).
+- **Konsole**: Farbschema und Profil „Scintilla“ in `~/.local/share/konsole`. Standardprofil wird es nur, wenn noch kein anderes gewählt ist.
+- **App-Icons**: eigene Icons für Dolphin, Konsole, Systemeinstellungen und Systemmonitor (`assets/icons/apps/`). Dafür liegt je eine Kopie des Starters mit `Icon=scintilla-…` in `~/.local/share/applications`.
+- **Leiste**: Der Startknopf bekommt den Scintilla-Funken; Claude, Konsole, Steam und Discord werden angeheftet, falls sie fehlen. Die Leiste wird nie neu aufgebaut, vorhandene Pins bleiben, wo sie sind.
+- **Terminal**: eisblauer Prompt als markierter Block in `~/.bashrc`; `fastfetch` begrüßt in jedem neuen Terminal mit Logo und Systemdaten (`~/.config/fastfetch`).
+
+Farbschema, Mauszeiger und Leiste brauchen eine laufende Plasma-Sitzung, sonst überspringt das Skript sie. Hintergrundbild und Fenster-Effekte fasst es nicht an.
+
+`bash install.sh reset-theme` stellt Breeze Dunkel, den Breeze-Mauszeiger und Plasmas Standardschriften wieder her und entfernt die Starter-Kopien, den Prompt-Block und die fastfetch-Dateien, jeweils nur, wenn sie von Scintilla OS stammen. Pakete, Pins und die abgelegten Theme-Dateien bleiben.
+
 ## Stand des Umbaus
 
 Noch nicht für Arch und KDE gebaut:
 
-- Schnappschüsse (Snapper statt Timeshift)
-- Theme, Desktop und Icons für KDE
 - Proton-GE (optional, später)
 
 Bekannte Fehler:
@@ -68,6 +97,6 @@ Bekannte Fehler:
 
 ## Aufbau
 
-`install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Befehle der Scintilla-Apps. `assets/` und `tools/` enthalten Logo, Icons und Mauszeiger für den späteren KDE-Look.
+`install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Befehle der Scintilla-Apps. `assets/` und `tools/` enthalten Logo, Icons, Mauszeiger und die fastfetch-Vorlage für den Bereich `theme`.
 
-Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Entfernen markierter Blöcke, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming` sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`).
+Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Entfernen markierter Blöcke, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6` und `fc-list`) den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`).

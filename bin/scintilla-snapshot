@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Scintilla OS: Schnappschüsse von / (Snapper) anzeigen, anlegen und zurückspielen.
+# Aufruf: scintilla-snapshot [--app] [list | create [Beschreibung] | restore <Nummer>]
+#   --app: Fenster bis Enter offen halten (App "Scintilla Snapshot").
+# restore löscht nichts: Das bisherige System bleibt als @old-<Datum> erhalten.
+set -euo pipefail
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+readonly SNAPPER_CONFIG=root
+readonly ROOT_SUBVOL=@
+readonly SNAPSHOT_SUBVOL=@snapshots
+readonly MANUAL_DESCRIPTION="Manual snapshot"
+
+# Leer auf dem echten System; die Tests setzen hier ihren Ordner mit Attrappen ein.
+readonly SYSROOT=""
+readonly CMDLINE_FILE=$SYSROOT/proc/cmdline
+
+if [[ -t 1 ]]; then
+  readonly C_ACCENT=$'\033[1;38;2;122;162;214m' C_RED=$'\033[1;38;2;230;124;133m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+else
+  readonly C_ACCENT='' C_RED='' C_BOLD='' C_RESET=''
+fi
+
+# Ordner, in dem restore die oberste Ebene des Dateisystems einhängt (leer: nichts eingehängt).
+top=""
+app=false
+
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+# Stellt eine Frage und legt die Antwort in $answer ab (Frage, Tasten; leer: nur Enter).
+ask() {
+  printf '%s[?]%s %s%s%s%s ' "$C_ACCENT" "$C_RESET" "$C_BOLD" "$1" "$C_RESET" "${2:+ [$2]}"
+  answer=""
+  read -r answer || true
+  [[ -t 0 ]] || printf '%s\n' "$answer"
+}
+
+# Gibt eine Fehlermeldung aus und bricht ab.
+fail() { printf '%s[Error]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
+
+# Hängt beim Beenden die oberste Ebene wieder aus, auch nach einem Fehler.
+on_exit() {
+  if [[ -n "$top" ]]; then
+    if mountpoint -q "$top"; then sudo umount "$top" || true; fi
+    # rmdir statt rm -r: Bleibt die oberste Ebene eingehängt, darf hier nichts gelöscht werden.
+    rmdir "$top" || true
+  fi
+  if $app; then ask "Press Enter to close." ""; fi
+}
+
+# Ruft snapper für / auf; mit sudo, wenn der Benutzer die Schnappschüsse selbst nicht lesen darf.
+snap() {
+  if snapper -c "$SNAPPER_CONFIG" list >/dev/null 2>&1; then
+    snapper -c "$SNAPPER_CONFIG" "$@"
+  else
+    sudo snapper -c "$SNAPPER_CONFIG" "$@"
+  fi
+}
+
+# Gibt das Gerät des Root-Dateisystems aus (aus der Kernel-Zeile: aus einem Schnappschuss gestartet ist / ein Overlay).
+root_device() {
+  local device
+  device=$(tr ' ' '\n' <"$CMDLINE_FILE" | sed -n 's/^root=//p' | tail -n 1)
+  if [[ -z "$device" ]]; then
+    device=$(findmnt -no SOURCE /) || true
+    device=${device%%\[*}
+  fi
+  printf '%s' "$device"
+}
+
+# ── Schritt 1: Anzeigen und anlegen ──────────────────────────────────────────
+
+# Zeigt alle Schnappschüsse.
+list_snapshots() { snap list; }
+
+# Legt einen Schnappschuss von Hand an (Beschreibung); als "important" bleiben die neuesten länger erhalten.
+create_snapshot() {
+  local number
+  number=$(snap create --type single --cleanup-algorithm number --userdata important=yes --print-number \
+    --description "${1:-$MANUAL_DESCRIPTION}") || fail "snapper could not create the snapshot. Is it set up? (bash install.sh snapshots)"
+  echo "Snapshot $number created: ${1:-$MANUAL_DESCRIPTION}"
+}
+
+# ── Schritt 2: Zurückspielen ─────────────────────────────────────────────────
+
+# Macht einen Schnappschuss zum neuen @ und behält das bisherige System als @old-<Datum> (Nummer).
+# Nicht "snapper rollback": Das stellt nur das Standard-Subvolume um, GRUB startet aber fest "rootflags=subvol=@".
+restore_snapshot() {
+  local number=${1:-} device old source
+  [[ "$number" =~ ^[1-9][0-9]*$ ]] || fail "Usage: scintilla-snapshot restore <number> (numbers: scintilla-snapshot list)"
+  device=$(root_device)
+  [[ -n "$device" ]] || fail "Cannot find the device of the root filesystem."
+  old=${ROOT_SUBVOL}old-$(date +%Y-%m-%d-%H%M%S)
+  source=$SNAPSHOT_SUBVOL/$number/snapshot
+
+  cat <<EOF
+Restore snapshot $number as the new system. This will happen on $device:
+  1. sudo mount -o subvolid=5 $device <temporary folder>
+  2. sudo mv $ROOT_SUBVOL $old                      (the current system is kept)
+  3. sudo btrfs subvolume snapshot $source $ROOT_SUBVOL   (writable copy of the snapshot)
+  4. sudo umount <temporary folder>
+Nothing is deleted. /home and the snapshots themselves stay as they are.
+EOF
+  ask "Restore snapshot $number now?" y/N
+  if [[ "${answer,,}" != [yj]* ]]; then
+    echo "Nothing changed."
+    return
+  fi
+
+  top=$(mktemp -d)
+  sudo mount -o subvolid=5 "$device" "$top" || fail "Could not mount $device. Nothing changed."
+  sudo test -d "$top/$source" || fail "Snapshot $number not found ($source). Nothing changed."
+  sudo test -d "$top/$ROOT_SUBVOL" || fail "Subvolume $ROOT_SUBVOL not found on $device. Nothing changed."
+  sudo test ! -e "$top/$old" || fail "$old already exists. Nothing changed, try again."
+  # -T: nie in einen vorhandenen Ordner hinein verschieben.
+  sudo mv -T "$top/$ROOT_SUBVOL" "$top/$old" || fail "Could not rename $ROOT_SUBVOL. Nothing changed."
+  if ! sudo btrfs subvolume snapshot "$top/$source" "$top/$ROOT_SUBVOL"; then
+    sudo mv -T "$top/$old" "$top/$ROOT_SUBVOL" \
+      || fail "Could not create the new $ROOT_SUBVOL and could not move the old one back. Do NOT reboot. Run: sudo mount -o subvolid=5 $device /mnt && sudo mv -T /mnt/$old /mnt/$ROOT_SUBVOL"
+    fail "Could not create the new $ROOT_SUBVOL. The old one was moved back, nothing changed."
+  fi
+  sudo umount "$top" || fail "Snapshot $number was restored, but $top could not be unmounted. Reboot now."
+  rmdir "$top" || true
+  top=""
+
+  cat <<EOF
+Done. Reboot now: the system then starts from the copy of snapshot $number.
+Your previous system is kept as $old. Once everything works, delete it with:
+  sudo mount -o subvolid=5 $device /mnt && sudo btrfs subvolume delete /mnt/$old; sudo umount /mnt
+EOF
+}
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+if [[ "${1:-}" == --app ]]; then
+  app=true
+  shift
+fi
+trap on_exit EXIT
+
+case ${1:-list} in
+  list) list_snapshots ;;
+  create) create_snapshot "${*:2}" ;;
+  restore) restore_snapshot "${2:-}" ;;
+  *) fail "Usage: scintilla-snapshot [list | create [description] | restore <number>]" ;;
+esac
