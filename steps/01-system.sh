@@ -12,13 +12,11 @@ readonly BASE_PACKAGES=(curl git gnupg)
 # ── Schritt 1: System prüfen ─────────────────────────────────────────────────
 
 check_system() {
-  # Nicht als root: spätere Schritte ändern Benutzereinstellungen (gsettings).
-  # sudo wird nur dort benutzt, wo es nötig ist.
+  # Prüfen, ob das Skript als normaler Benutzer läuft.
   [[ $EUID -ne 0 ]] || die "Run as your normal user, not with sudo. The script asks for your password when it needs it."
   [[ -r /etc/os-release ]] || die "Cannot read /etc/os-release, unknown system."
-  # Lädt ID, VERSION_ID und PRETTY_NAME des Systems als Variablen.
-  # shellcheck source=/dev/null
   . /etc/os-release
+
   # Nur Ubuntu 26.04 ist erlaubt.
   [[ "${ID:-}" == ubuntu && "${VERSION_ID:-}" == 26.04 ]] \
     || die "Scintilla OS needs Ubuntu 26.04, found: ${PRETTY_NAME:-unknown}."
