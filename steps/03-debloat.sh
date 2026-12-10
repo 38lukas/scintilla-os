@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 3: Entschlacken (Bereich "debloat").
+# Scintilla OS, Schritt 4: Entschlacken (Bereich "debloat").
 # Wird von install.sh eingebunden (source) und nicht direkt gestartet.
 
 # Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
@@ -33,7 +33,7 @@ readonly BLOAT_PACKAGES=(
   orca speech-dispatcher                               # Bildschirmleser und Sprachausgabe
 )
 # Snaps, die Scintilla OS entfernt. Rückgängig: sudo snap install <snap>
-# Firefox bleibt, solange er der Standardbrowser ist (siehe Schritt 3).
+# Firefox bleibt, solange er der Standardbrowser ist (siehe Schritt 4).
 # snap-store ist das App-Zentrum; Apps kommen über apt und snap im Terminal, .deb-Dateien
 # mit "sudo apt install ./datei.deb".
 readonly BLOAT_SNAPS=(hwctl firefox snap-store)
@@ -54,7 +54,7 @@ readonly BLOAT_HIDDEN_APPS=(
   "org.gnome.Yelp|yelp %u" # Hilfe
 )
 
-# ── Schritt 3: Entschlacken ──────────────────────────────────────────────────
+# ── Schritt 4: Entschlacken ──────────────────────────────────────────────────
 
 remove_bloat() {
   local pkg metas removable=()

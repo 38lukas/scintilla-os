@@ -1,0 +1,17 @@
+# Prüft bei jedem Push und Pull Request die Shell-Skripte (shellcheck) und führt die Tests aus.
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # shortcut: nur Fehler, auf warning hochstellen, sobald shellcheck sauber ist
+      - name: shellcheck
+        run: git ls-files '*.sh' 'bin/*' | xargs shellcheck -x --severity=error
+      - name: tests
+        run: bash tests/run.sh

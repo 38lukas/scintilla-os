@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 8: Theme anwenden (Bereich "theme").
+# Scintilla OS, Schritt 9: Theme anwenden (Bereich "theme").
 # Look: warmes Fast-Schwarz mit Claude-Orange. Palette unten anpassen und `bash install.sh theme` erneut starten.
 # Desktop, Dock und Terminal ändern sich sofort, GTK4-Apps (Dateien, Einstellungen) nach dem Neuöffnen,
 # neue Erweiterungen (Taskleiste, Glas-Effekt) nach dem Ab- und wieder Anmelden. `bash install.sh reset-theme` stellt Ubuntus Standard wieder her.
@@ -16,6 +16,8 @@ readonly THEME_PACKAGES=(papirus-icon-theme fonts-nunito fonts-jetbrains-mono fa
 
 # ── Palette ──────────────────────────────────────────────────────────────────
 # Dieselben Farben wie die Claude-Orange-Themes für VS Code und Windows Terminal.
+# Kopien der Farben, bei Änderungen mitziehen: lib/common.sh (Konsolenfarben), bin/scintilla-updates,
+# FOLDER_RECOLOR in steps/09-icons.sh, tools/make-icons.py, tools/make-cursors.py, tools/unify-app-icons.py.
 
 readonly BASE='#121110'          # tiefste Ebene: Desktop, Dock, Kopfleisten, Seitenleisten
 readonly BG='#171615'            # Fenster und Terminal
@@ -146,12 +148,12 @@ reset_theme() {
   log "Theme reset to Ubuntu defaults. Reopen apps and terminals to see it."
 }
 
-# ── Schritt 8.0: Pakete installieren ─────────────────────────────────────────
+# ── Schritt 9.0: Pakete installieren ─────────────────────────────────────────
 
 # Installiert die fehlenden Theme-Pakete über apt.
 install_theme_packages() { install_packages "${THEME_PACKAGES[@]}"; }
 
-# ── Schritt 8.1: Farben für Desktop und Dock ─────────────────────────────────
+# ── Schritt 9.1: Farben für Desktop und Dock ─────────────────────────────────
 
 apply_settings() {
   # Dunkles Design und oranger Akzent.
@@ -190,7 +192,7 @@ apply_settings() {
   fi
 }
 
-# ── Schritt 8.2: Layout von Leiste, Dock und Desktop ─────────────────────────
+# ── Schritt 9.2: Layout von Leiste, Dock und Desktop ─────────────────────────
 
 apply_layout() {
   # Wochentag und Akkustand in der oberen Leiste zeigen.
@@ -212,7 +214,7 @@ apply_layout() {
   fi
 }
 
-# ── Schritt 8.3: Farben für GTK4-Apps ────────────────────────────────────────
+# ── Schritt 9.3: Farben für GTK4-Apps ────────────────────────────────────────
 
 write_gtk4_css() {
   mkdir -p "${GTK4_CSS%/*}"
@@ -259,7 +261,7 @@ $CSS_MARKER
 EOF
 }
 
-# ── Schritt 8.4: Terminal-Palette ────────────────────────────────────────────
+# ── Schritt 9.4: Terminal-Palette ────────────────────────────────────────────
 
 # Die 16 Terminalfarben. ANSI-Farben behalten ihre übliche Bedeutung
 # (Rot = Fehler, Grün = hinzugefügt); Orange markiert sudo-Sitzungen.
@@ -308,7 +310,7 @@ apply_terminal_palette() {
   gsettings set "$profile" palette scintilla
 }
 
-# ── Schritt 8.5: Prompt ──────────────────────────────────────────────────────
+# ── Schritt 9.5: Prompt ──────────────────────────────────────────────────────
 
 # Wandelt eine Hex-Farbe in RGB-Zahlen um: '#D97757' -> '217;119;87'
 rgb() { printf '%d;%d;%d' "0x${1:1:2}" "0x${1:3:2}" "0x${1:5:2}"; }
@@ -338,7 +340,7 @@ apply_fastfetch() {
   cp "$FASTFETCH_SRC/logo.txt" "$FASTFETCH_DIR/scintilla-logo.txt"
 }
 
-# ── Schritt 8.6: Erweiterungen ───────────────────────────────────────────────
+# ── Schritt 9.6: Erweiterungen ───────────────────────────────────────────────
 
 # Lädt eine Erweiterung von extensions.gnome.org und installiert sie für diesen Benutzer (ohne sudo).
 # Die Seite liefert die Version, die zur installierten GNOME-Version passt (z. B. 50).
@@ -373,11 +375,9 @@ apply_extensions() {
     list_add "$SHELL_SCHEMA" enabled-extensions "$ext"
   done
   list_add "$SHELL_SCHEMA" disabled-extensions "$UBUNTU_DOCK_EXT"
-  # Den Aktivitäten-Knopf (Arbeitsflächen-Anzeige neben dem Startknopf) ausblenden. Super öffnet die Übersicht weiter.
-  taskbar_set activities-button-visible false
 }
 
-# ── Schritt 8.7: Mauszeiger ──────────────────────────────────────────────────
+# ── Schritt 9.7: Mauszeiger ──────────────────────────────────────────────────
 
 # Kopiert das Zeiger-Theme frisch in den Benutzerordner und wählt es aus.
 # -a erhält die Verknüpfungen (viele Zeiger haben mehrere Namen, die auf dieselbe Datei zeigen).

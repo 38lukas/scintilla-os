@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 6: Gaming einrichten (Bereich "gaming").
+# Scintilla OS, Schritt 7: Gaming einrichten (Bereich "gaming").
 # Wird von install.sh eingebunden (source) und nicht direkt gestartet.
 
 # Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
@@ -25,7 +25,7 @@ readonly HEROIC_API="https://api.github.com/repos/$HEROIC_REPO/releases/latest"
 # Wird true, wenn dieser Lauf den Nvidia-Treiber neu installiert hat (dann ist ein Neustart nötig).
 NVIDIA_DRIVER_NEW=false
 
-# ── Schritt 6: Gaming einrichten ─────────────────────────────────────────────
+# ── Schritt 7: Gaming einrichten ─────────────────────────────────────────────
 
 # Steam und viele Spiele brauchen 32-Bit-Bibliotheken. Dafür muss dpkg die
 # Architektur i386 zusätzlich kennen. Die Paketlisten lädt der nächste apt-get update.

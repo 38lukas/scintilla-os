@@ -6,7 +6,13 @@ description: Runs the syntax check for all shell scripts and reports one line pe
 Run in the repository root:
 
 ```bash
-for f in $(git ls-files '*.sh'); do bash -n "$f" && echo "ok      $f" || echo "FAILED  $f"; done
+for f in $(git ls-files '*.sh' 'bin/*'); do bash -n "$f" && echo "ok      $f" || echo "FAILED  $f"; done
+```
+
+If shellcheck is installed, also run it on the same files; otherwise report "shellcheck not installed":
+
+```bash
+if command -v shellcheck >/dev/null; then git ls-files '*.sh' 'bin/*' | xargs shellcheck -x; else echo "shellcheck not installed"; fi
 ```
 
 - No scripts yet: report "no scripts, nothing to check".

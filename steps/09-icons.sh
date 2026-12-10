@@ -20,14 +20,8 @@ readonly APP_LAUNCHER_DIRS=(/usr/share/applications /var/lib/snapd/desktop/appli
 # Rückgängig: rm -r ~/.local/share/icons/Papirus-Dark
 readonly PAPIRUS_SRC=/usr/share/icons/Papirus
 readonly FOLDER_OVERLAY="$HOME/.local/share/icons/Papirus-Dark"
-# Papirus-Blau → Scintilla: Vorderseite, Rückseite, Symbol auf dem Ordner (Farben wie steps/06-theme.sh).
+# Papirus-Blau → Scintilla: Vorderseite, Rückseite, Symbol auf dem Ordner (Farben wie steps/07-theme.sh).
 readonly FOLDER_RECOLOR='s/#5294e2/#D97757/gI; s/#4877b1/#B5603F/gI; s/#1d344f/#3D1F14/gI'
-# Startknopf der Taskleiste (Simple Taskbar): Scintilla-Funke statt GNOME-Fuß (erzeugt von tools/make-icons.py).
-# Rückgängig: Simple Taskbar → Einstellungen → Startmenü → Icon, oder
-#   GSETTINGS_SCHEMA_DIR=~/.local/share/gnome-shell/extensions/simple-taskbar@sultech/schemas \
-#   gsettings reset org.gnome.shell.extensions.simple-taskbar start-button-custom-icon
-readonly START_ICON_SRC="$SCRIPT_DIR/assets/icons/scintilla-start.svg"
-readonly START_ICON="$USER_ICON_DIR/scintilla-start.svg"
 
 # ── Schritt 11: Icons ersetzen ───────────────────────────────────────────────
 
@@ -62,12 +56,6 @@ apply_app_icons() {
     sed "s|^Icon=.*|Icon=$icon|" "$original" \
       | write_if_changed "$HOME/.local/share/applications/$id.desktop" "Icon: $id"
   done
-}
-
-# Legt das Funken-Symbol ab und stellt es als Icon des Startknopfs ein.
-apply_start_icon() {
-  write_if_changed "$START_ICON" "Start button icon" <"$START_ICON_SRC"
-  taskbar_set start-button-custom-icon "$START_ICON"
 }
 
 # Färbt jeden Ordner-Namen, der in Papirus (auch über Zwischenschritte) auf eine blaue Variante zeigt, um und legt ihn in die Überlagerung.

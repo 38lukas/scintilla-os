@@ -3,7 +3,7 @@
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, snapshots, debloat, claude, gaming, apps, theme, icons, entertainment
+#         bash install.sh <bereich>… nur diese Bereiche: base, snapshots, debloat, claude, gaming, apps, theme, desktop, icons, entertainment
 #         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
@@ -16,10 +16,10 @@ set -euo pipefail
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-readonly AREAS=(base snapshots debloat claude gaming apps theme icons entertainment)
+readonly AREAS=(base snapshots debloat claude gaming apps theme desktop icons entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [icons]=Icons [entertainment]=Entertainment
+  [base]="Base packages" [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [desktop]=Desktop [icons]=Icons [entertainment]=Entertainment
 )
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
@@ -28,24 +28,11 @@ SELECTED_AREAS=()
 
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
-# shellcheck source=steps/01-system.sh
-. "$SCRIPT_DIR/steps/01-system.sh"
-# shellcheck source=steps/02-debloat.sh
-. "$SCRIPT_DIR/steps/02-debloat.sh"
-# shellcheck source=steps/03-claude.sh
-. "$SCRIPT_DIR/steps/03-claude.sh"
-# shellcheck source=steps/04-gaming.sh
-. "$SCRIPT_DIR/steps/04-gaming.sh"
-# shellcheck source=steps/05-apps.sh
-. "$SCRIPT_DIR/steps/05-apps.sh"
-# shellcheck source=steps/06-theme.sh
-. "$SCRIPT_DIR/steps/06-theme.sh"
-# shellcheck source=steps/07-entertainment.sh
-. "$SCRIPT_DIR/steps/07-entertainment.sh"
-# shellcheck source=steps/08-snapshots.sh
-. "$SCRIPT_DIR/steps/08-snapshots.sh"
-# shellcheck source=steps/09-icons.sh
-. "$SCRIPT_DIR/steps/09-icons.sh"
+# Alle Schritte; der Glob sortiert 01 … 10 in der richtigen Reihenfolge.
+for step in "$SCRIPT_DIR"/steps/*.sh; do
+  # shellcheck source=/dev/null
+  . "$step"
+done
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
@@ -91,14 +78,18 @@ run_area() {
       install_app_packages
       install_app_snaps
       apply_app_shortcuts
-      set_app_folders
       install_updates_helper
       install_install_launcher
       ;;
     theme) apply_theme ;;
+    desktop)
+      pin_apps
+      set_app_folders
+      hide_activities_button
+      apply_start_icon
+      ;;
     icons)
       apply_app_icons
-      apply_start_icon
       apply_folder_color
       ;;
     entertainment) install_web_apps ;;
@@ -153,6 +144,10 @@ main() {
   log "$msg"
   if [[ "$NVIDIA_DRIVER_NEW" == true ]]; then
     log "Reboot to load the Nvidia driver."
+    # Mit Secure Boot lädt der Treiber erst, wenn sein Schlüssel (MOK) beim Neustart eingetragen ist.
+    if mokutil --sb-state 2>/dev/null | grep enabled >/dev/null; then
+      log "Secure Boot is on: after the reboot a blue 'Perform MOK management' screen appears. Choose 'Enroll MOK' and enter the password you set during the driver installation, otherwise the Nvidia driver will not load."
+    fi
   fi
   if selected gaming; then
     log "Then start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."

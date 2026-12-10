@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 SIZE, SS = 512, 4                                    # Ausgabegröße, Überabtastung für glatte Kanten
-TILE, RIM, BASE = (30, 28, 27), (51, 48, 45), (18, 17, 16)  # #1E1C1B, #33302D, #121110 aus steps/06-theme.sh
+TILE, RIM, BASE = (30, 28, 27), (51, 48, 45), (18, 17, 16)  # #1E1C1B, #33302D, #121110 aus steps/07-theme.sh
 # Kachel wie in make-icons.py (128er Raster: x 6, Breite 116, Radius 28, Rand 2), auf 512 hochgerechnet.
 X0, W, R, STROKE = 24, 464, 112, 8
 # Außenkante der Kachel samt Rand: darauf wird die Außenkante des Entwurfs abgebildet (so bleibt ein zweiter Lauf gleich).

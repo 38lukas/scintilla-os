@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scintilla OS: fasst vor einem Upgrade zusammen, welche apt-Updates anstehen. Ändert nichts am System,
 # außer die Paketlisten aufzufrischen, wenn sie älter als eine Stunde sind (sudo apt-get update).
-# Wird von steps/05-apps.sh nach /usr/local/bin/scintilla-updates installiert.
+# Wird von steps/06-apps.sh nach /usr/local/bin/scintilla-updates installiert.
 # Aufruf (als normaler Benutzer): scintilla-updates [--app]
 #   --app: aus dem App-Menü: danach fragen, ob installiert werden soll, Fenster bleibt offen.
 set -euo pipefail

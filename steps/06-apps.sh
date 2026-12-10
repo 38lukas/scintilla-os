@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 7: Apps installieren (Bereich "apps").
+# Scintilla OS, Schritt 8: Apps installieren (Bereich "apps").
 # Wird von install.sh eingebunden (source) und nicht direkt gestartet.
 
 # Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
@@ -20,7 +20,7 @@ readonly APP_SNAPS=(code:classic gradia spotify)
 # Rückgängig: sudo apt remove <name>
 readonly APP_PACKAGES=(gnome-sushi)
 
-# Tastenkürzel für Apps, gleiche Form wie in steps/03-claude.sh: "Kennung|Tasten|Name|Befehl".
+# Tastenkürzel für Apps, gleiche Form wie in steps/04-claude.sh: "Kennung|Tasten|Name|Befehl".
 # Super+Shift+S wie in Windows: Bereich wählen, danach öffnet er sich in Gradia zum Bearbeiten.
 # Die Druck-Taste bleibt bei GNOMEs eingebautem Screenshot.
 # Rückgängig: Einstellungen → Tastatur → Tastenkürzel → Eigene Tastenkürzel, Eintrag löschen.
@@ -28,26 +28,9 @@ readonly APP_SHORTCUTS=(
   "scintilla-screenshot|<Shift><Super>s|Screenshot (Gradia)|gradia --screenshot=INTERACTIVE"
 )
 
-# Ordner in der App-Übersicht (Super-Taste). Form: id|Anzeigename|Kategorien|Apps.
-# Kategorien und Apps sind mit ; getrennt. Kategorien sammeln jede App ein, die sie in ihrer .desktop-Datei
-# trägt, auch später installierte. Apps nennen einzelne .desktop-Dateien. Ohne Anzeigenamen wird ein
-# vorhandener Ordner (hier Ubuntus "System") nur ergänzt, sein Name bleibt.
-# Hinzugefügt wird nur, nie entfernt: eigene Ordner und von Hand einsortierte Apps bleiben.
-#   Entertainment: Streaming-Web-Apps aus dem Bereich "entertainment" (Kategorie AudioVideo).
-#   Gaming: Steam, GOverlay und alle weiteren Spiele (Kategorie Game), dazu Discord.
-#   System: Systemmonitor, Nvidia-Einstellungen, Updates und Erweiterungen.
-# Rückgängig: gsettings reset-recursively org.gnome.desktop.app-folders.folder:/org/gnome/desktop/app-folders/folders/<id>/
-#             und die id aus "gsettings get org.gnome.desktop.app-folders folder-children" entfernen.
-readonly APP_FOLDERS=(
-  "Scintilla-Entertainment|Unterhaltung|AudioVideo|"
-  "Scintilla-Gaming|Gaming|Game|discord_discord.desktop"
-  "System|||net.nokyan.Resources.desktop;nvidia-settings.desktop;update-manager.desktop;org.gnome.Shell.Extensions.desktop"
-)
-readonly FOLDERS_SCHEMA=org.gnome.desktop.app-folders
-
 # Befehl scintilla-updates: zeigt vor einem Upgrade, welche apt-Updates anstehen (Vorlage im Repo).
 # Rückgängig: sudo rm /usr/local/bin/scintilla-updates
-readonly UPDATES_HELPER_SRC="$SCRIPT_DIR/assets/scintilla-updates"
+readonly UPDATES_HELPER_SRC="$SCRIPT_DIR/bin/scintilla-updates"
 readonly UPDATES_HELPER=/usr/local/bin/scintilla-updates
 # App-Einträge "Scintilla Updates" (Übersicht, danach auf Wunsch installieren) und "Scintilla Install"
 # (startet install.sh aus diesem Ordner im Terminal). Symbole aus assets/icons.
@@ -56,7 +39,7 @@ readonly UPDATES_HELPER=/usr/local/bin/scintilla-updates
 readonly UPDATES_LAUNCHER="$HOME/.local/share/applications/scintilla-updates.desktop"
 readonly INSTALL_LAUNCHER="$HOME/.local/share/applications/scintilla-install.desktop"
 
-# ── Schritt 7: Apps installieren ─────────────────────────────────────────────
+# ── Schritt 8: Apps installieren ─────────────────────────────────────────────
 
 # Installiert die App-Pakete, die noch fehlen.
 install_app_packages() { install_packages "${APP_PACKAGES[@]}"; }
@@ -67,31 +50,7 @@ install_app_snaps() { install_snaps "${APP_SNAPS[@]}"; }
 # Legt die Tastenkürzel für Apps an (Super+Shift+S: Screenshot).
 apply_app_shortcuts() { apply_shortcuts "${APP_SHORTCUTS[@]}"; }
 
-# ── Schritt 7.1: App-Ordner ──────────────────────────────────────────────────
-
-# Legt die Ordner in der App-Übersicht an oder ergänzt sie. Läuft gefahrlos mehrfach, weil nur Fehlendes dazukommt.
-set_app_folders() {
-  local entry id title categories apps item folder names=() items
-  for entry in "${APP_FOLDERS[@]}"; do
-    IFS='|' read -r id title categories apps <<<"$entry"
-    # Jeder Ordner hat eigene Einstellungen unter seinem Pfad; folder-children macht ihn sichtbar.
-    folder="$FOLDERS_SCHEMA.folder:/org/gnome/desktop/app-folders/folders/$id/"
-    list_add "$FOLDERS_SCHEMA" folder-children "$id"
-    if [[ -n "$title" ]]; then
-      # Fester Name statt Übersetzungsdatei.
-      gsettings set "$folder" name "$title"
-      gsettings set "$folder" translate false
-    fi
-    IFS=';' read -ra items <<<"$categories"
-    for item in "${items[@]}"; do list_add "$folder" categories "$item"; done
-    IFS=';' read -ra items <<<"$apps"
-    for item in "${items[@]}"; do list_add "$folder" apps "$item"; done
-    names+=("${title:-$id}")
-  done
-  applied "App folders: $(IFS=','; printf '%s' "${names[*]}" | sed 's/,/, /g')"
-}
-
-# ── Schritt 7.2: Updates prüfen und Scintilla-Apps ──────────────────────────────────────────────
+# ── Schritt 8.1: Updates prüfen und Scintilla-Apps ───────────────────────────
 
 # Installiert den Befehl scintilla-updates (aktualisiert ihn, wenn er abweicht) und seinen App-Eintrag.
 install_updates_helper() {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Scintilla OS: zeichnet das Funken-Logo und die App-Symbole als SVG nach assets/icons.
-# Aufruf: python3 tools/make-icons.py   (Farben wie die Palette in steps/06-theme.sh)
+# Aufruf: python3 tools/make-icons.py   (Farben wie die Palette in steps/07-theme.sh)
 import sys
 out = sys.argv[1] if len(sys.argv) > 1 else "assets/icons"
 O, BASE, TILE, RIM = '#D97757', '#121110', '#1E1C1B', '#33302D'

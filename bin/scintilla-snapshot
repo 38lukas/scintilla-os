@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scintilla OS: macht vor Systemänderungen einen Timeshift-Schnappschuss und behält nur die neuesten eigenen.
-# Wird von steps/08-snapshots.sh nach /usr/local/sbin/scintilla-snapshot installiert; @KEEP@ und
+# Wird von steps/02-snapshots.sh nach /usr/local/sbin/scintilla-snapshot installiert; @KEEP@ und
 # @MIN_MINUTES@ ersetzt der Schritt durch die Einstellungen von dort.
 # Aufruf (als root): scintilla-snapshot [--manual] "<kommentar>"
 #   --manual: von Hand (App "Schnappschuss"): ohne Mindestabstand, Fenster bleibt am Ende offen.

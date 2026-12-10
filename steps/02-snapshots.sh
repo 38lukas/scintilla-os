@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 10: Schnappschüsse mit Timeshift einrichten (Bereich "snapshots").
+# Scintilla OS, Schritt 3: Schnappschüsse mit Timeshift einrichten (Bereich "snapshots").
 # Wird von install.sh eingebunden (source) und nicht direkt gestartet.
 
 # Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
@@ -14,7 +14,7 @@ readonly SNAPSHOT_MIN_MINUTES=60
 readonly TIMESHIFT_CONFIG=/etc/timeshift/timeshift.json
 # Helfer-Skript (Vorlage im Repo) und apt-Hook, der es vor jedem dpkg-Lauf aufruft.
 # Rückgängig: sudo rm /usr/local/sbin/scintilla-snapshot /etc/apt/apt.conf.d/80-scintilla-snapshot
-readonly SNAPSHOT_HELPER_SRC="$SCRIPT_DIR/assets/scintilla-snapshot"
+readonly SNAPSHOT_HELPER_SRC="$SCRIPT_DIR/bin/scintilla-snapshot"
 readonly SNAPSHOT_HELPER=/usr/local/sbin/scintilla-snapshot
 readonly SNAPSHOT_APT_HOOK=/etc/apt/apt.conf.d/80-scintilla-snapshot
 # App-Eintrag: macht sofort einen Schnappschuss (fragt im Terminal nach dem Passwort).
@@ -22,7 +22,7 @@ readonly SNAPSHOT_APT_HOOK=/etc/apt/apt.conf.d/80-scintilla-snapshot
 #             ~/.local/share/icons/hicolor/scalable/apps/scintilla-snapshot.svg
 readonly SNAPSHOT_LAUNCHER="$HOME/.local/share/applications/scintilla-snapshot.desktop"
 
-# ── Schritt 10: Schnappschüsse einrichten ────────────────────────────────────
+# ── Schritt 3: Schnappschüsse einrichten ─────────────────────────────────────
 
 # Installiert Timeshift aus Ubuntus Paketquellen, wenn es fehlt.
 install_timeshift() { install_packages timeshift; }
@@ -73,7 +73,7 @@ install_snapshot_helper() {
 # apt-Hook: vor jedem dpkg-Lauf ein Schnappschuss. Endet immer mit Erfolg, damit apt nie blockiert.
 install_apt_snapshot_hook() {
   install_if_changed "$SNAPSHOT_APT_HOOK" 644 "apt snapshot hook" <<EOF
-// Scintilla OS: Timeshift-Schnappschuss vor jedem dpkg-Lauf (siehe steps/08-snapshots.sh).
+// Scintilla OS: Timeshift-Schnappschuss vor jedem dpkg-Lauf (siehe steps/02-snapshots.sh).
 DPkg::Pre-Invoke { "if [ -x $SNAPSHOT_HELPER ]; then $SNAPSHOT_HELPER 'before apt' || true; fi"; };
 EOF
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt das Mauszeiger-Theme "Scintilla" nach assets/cursors/Scintilla.
 
-Dunkle Zeiger mit orangem Rand, passend zur Palette in steps/06-theme.sh.
+Dunkle Zeiger mit orangem Rand, passend zur Palette in steps/07-theme.sh.
 Läuft nur beim Entwickeln (braucht numpy, für die Vorschau auch Pillow); das Ergebnis
 liegt im Repo, install.sh kopiert es nur. Aufruf: python3 tools/make-cursors.py [vorschau.png]
 """

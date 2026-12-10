@@ -47,7 +47,7 @@ heroic_release() {
   local fixture=$1
   (
     . "$ROOT/lib/common.sh"
-    . "$ROOT/steps/04-gaming.sh"
+    . "$ROOT/steps/05-gaming.sh"
     if [[ -n "$fixture" ]]; then
       curl() { cat "$fixture"; }
     else
@@ -88,7 +88,16 @@ esac
 EOF
   # sudo: tut nichts, damit nie ein echtes apt-get update läuft.
   stub "$bin" sudo <<<$'#!/bin/sh\nexit 0'
-  PATH="$bin:$PATH" bash "$ROOT/assets/scintilla-updates" 2>&1
+  # Frische Paketlisten in $TMP statt /var/lib/apt: Ohne sie bricht stat unter set -e ab.
+  touch "$TMP/update-stamp"
+  mkdir -p "$TMP/apt-lists"
+  sed -e "s|^readonly UPDATE_STAMP=.*|readonly UPDATE_STAMP=$TMP/update-stamp|" \
+    -e "s|^readonly LISTS_DIR=.*|readonly LISTS_DIR=$TMP/apt-lists|" "$ROOT/bin/scintilla-updates" >"$TMP/scintilla-updates"
+  # Greifen die Ersetzungen nicht, liefe der Test gegen /var/lib/apt: dann abbrechen.
+  grep -q "^readonly UPDATE_STAMP=$TMP/update-stamp\$" "$TMP/scintilla-updates" \
+    && grep -q "^readonly LISTS_DIR=$TMP/apt-lists\$" "$TMP/scintilla-updates" \
+    || { echo "FAILED  updates: could not prepare the helper copy"; failed=1; return 1; }
+  PATH="$bin:$PATH" bash "$TMP/scintilla-updates" 2>&1
 }
 
 test_updates() {
@@ -117,14 +126,14 @@ test_updates() {
 # ── Schritt 3: Aufräumen in scintilla-snapshot ───────────────────────────────
 
 # Startet scintilla-snapshot auf einer Kopie der Fixture-Schnappschüsse mit einer timeshift-Attrappe.
-# Wie steps/08-snapshots.sh werden die Platzhalter ersetzt; dazu der Ordner und die root-Prüfung.
+# Wie steps/02-snapshots.sh werden die Platzhalter ersetzt; dazu der Ordner und die root-Prüfung.
 # Gibt die Ausgabe aus; die timeshift-Aufrufe stehen danach in $TMP/timeshift.log.
 run_snapshot() {
   local dir="$TMP/snapshots" bin="$TMP/snapshot-bin"
   rm -rf "$dir" "$TMP/timeshift.log"
   cp -r "$FIXTURES/snapshots" "$dir"
   sed -e 's/@KEEP@/3/' -e 's/@MIN_MINUTES@/60/' -e 's/^\[\[ \$EUID -eq 0 \]\]/[[ 0 -eq 0 ]]/' \
-    -e "s|^readonly SNAPSHOT_DIR=.*|readonly SNAPSHOT_DIR=$dir|" "$ROOT/assets/scintilla-snapshot" >"$TMP/scintilla-snapshot"
+    -e "s|^readonly SNAPSHOT_DIR=.*|readonly SNAPSHOT_DIR=$dir|" "$ROOT/bin/scintilla-snapshot" >"$TMP/scintilla-snapshot"
   # Greifen die Ersetzungen nicht, liefe der Test gegen /timeshift: dann abbrechen.
   grep -q "^readonly SNAPSHOT_DIR=$dir\$" "$TMP/scintilla-snapshot" && ! grep -q EUID "$TMP/scintilla-snapshot" \
     || { echo "FAILED  snapshot: could not prepare the helper copy"; failed=1; return 1; }

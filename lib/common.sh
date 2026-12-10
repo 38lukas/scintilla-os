@@ -17,7 +17,7 @@ readonly SHORTCUT_DIR=/org/gnome/settings-daemon/plugins/media-keys/custom-keybi
 # Wird true nach dem ersten apt-get update eines Laufs (siehe apt_update). Eine neue Paketquelle setzt es zurück.
 APT_UPDATED=false
 
-# Farben für die Konsole, dieselben wie im Theme (Orange, Grün, Rot aus steps/06-theme.sh).
+# Farben für die Konsole, dieselben wie im Theme (Orange, Grün, Rot aus steps/07-theme.sh).
 # Nur im Terminal: Wird die Ausgabe in eine Datei umgeleitet, bleiben die Steuerzeichen weg.
 if [[ -t 1 ]]; then
   readonly C_ORANGE=$'\033[1;38;2;217;119;87m' C_GREEN=$'\033[1;38;2;169;188;133m'
@@ -164,15 +164,20 @@ write_if_changed() {
 }
 
 # Löscht den Block zwischen zwei Markierungszeilen (Datei, Anfang, Ende). Fehlt die Endmarkierung, bleibt die
-# Datei unverändert und die Funktion endet mit Fehler: sed würde sonst alles bis zum Dateiende löschen.
+# Datei unverändert und die Funktion endet mit Fehler: sonst würde alles bis zum Dateiende gelöscht.
+# awk vergleicht ganze Zeilen wörtlich (Markierungen sind kein Suchmuster); cat statt mv erhält die Dateirechte.
 remove_marked_block() {
-  local file=$1 begin=$2 end=$3
+  local file=$1 begin=$2 end=$3 tmp
   grep -qxF -- "$begin" "$file" || return 0
   if ! grep -qxF -- "$end" "$file"; then
     log "Not changing $file: the line '$end' is missing below '$begin'. Fix it by hand."
     return 1
   fi
-  sed -i "/^$begin\$/,/^$end\$/d" "$file"
+  tmp=$(mktemp)
+  # Über ENVIRON statt -v, weil awk in -v-Werten Backslashes auswertet.
+  B=$begin E=$end awk '$0 == ENVIRON["B"] { skip = 1 } !skip { print } skip && $0 == ENVIRON["E"] { skip = 0 }' "$file" >"$tmp"
+  cat "$tmp" >"$file"
+  rm -f "$tmp"
 }
 
 # Setzt eine Einstellung der Erweiterung Simple Taskbar (Schlüssel, Wert). Ihr Schema liegt im Erweiterungsordner,

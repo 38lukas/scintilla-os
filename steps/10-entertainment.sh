@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 9: Unterhaltung einrichten (Bereich "entertainment").
+# Scintilla OS, Schritt 12: Unterhaltung einrichten (Bereich "entertainment").
 # Wird von install.sh eingebunden (source) und nicht direkt gestartet.
 
 # Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
@@ -26,7 +26,7 @@ readonly APP_BROWSERS=(google-chrome\|chrome chromium\|chromium brave-browser\|b
 # Ordner für eigene App-Menü-Einträge des Benutzers.
 readonly WEB_APP_DIR="$HOME/.local/share/applications"
 
-# ── Schritt 9: Unterhaltung einrichten ───────────────────────────────────────
+# ── Schritt 12: Unterhaltung einrichten ──────────────────────────────────────
 
 # Gibt den ersten installierten Browser aus der Liste aus (Befehl|Kürzel), sonst nichts.
 web_app_browser() {

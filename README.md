@@ -6,13 +6,24 @@ Eine eigene, bloatfreie Linux-Distribution: **Ubuntu 26.04** als Basis, optimier
 
 ## Stand
 
-Am Anfang. `install.sh` prüft das System, installiert die Grundpakete (`curl`, `git`, `gnupg`), richtet Schnappschüsse mit Timeshift ein (Bereich `snapshots`, siehe unten), entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups` samt Filtern, Treibern und Druckereinrichtung, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl`, `snap-store` (App-Zentrum; `.deb`-Dateien dann mit `sudo apt install ./datei.deb`) und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist), blendet die Hilfe im App-Menü aus, schaltet unnötige Dienste und Autostarts ab, installiert die Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen und bindet Claude ein (Super+C: Claude-App, Super+Shift+C: Claude Code im Terminal, Rechtsklick im Dateimanager → Skripte → „Claude Code im Terminal“, Claude, Terminal, Steam und Discord in der Taskleiste, eine Systemnotiz mit erkannter Hardware in `~/.claude/CLAUDE.md`, die Claude Code in jedem Ordner liest), richtet Gaming ein (32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, MangoHud und GOverlay, den Heroic Games Launcher, den Befehl `prime-run`, Discord als Snap), installiert Apps (VS Code als Snap von Microsoft, `gnome-sushi` für die Datei-Vorschau mit der Leertaste, Gradia als Snap für Screenshots mit Pfeilen, Text und Schwärzen über Super+Shift+S, Spotify als Snap, Ordner „Unterhaltung“, „Gaming“ und „System“ in der App-Übersicht, den Befehl `scintilla-updates`) setzt den Look (Bereich `theme`) und legt zum Schluss Streaming-Dienste als Web-Apps ins App-Menü (Bereich `entertainment`: Crunchyroll und Netflix, öffnet sich in Chrome, Chromium, Brave oder Edge als eigenes Fenster, sonst als Tab im Standardbrowser).
+Am Anfang. `install.sh` prüft zuerst das System und richtet dann die Bereiche in dieser Reihenfolge ein:
+
+- `base`: Grundpakete (`curl`, `git`, `gnupg`).
+- `snapshots`: Schnappschüsse mit Timeshift (siehe unten).
+- `debloat`: entfernt Telemetrie (auch `ubuntu-insights`), Fehlerberichte, Pro-Werbung, Kleinst-Apps, Handbücher, chinesische Eingabemethoden, VM-Software (QEMU), Drucken (`cups` samt Filtern, Treibern und Druckereinrichtung, HP-Treiber), Netzwerkfreigaben (`avahi`, `rygel`), Bildschirmleser und die Snaps `hwctl`, `snap-store` (App-Zentrum; `.deb`-Dateien dann mit `sudo apt install ./datei.deb`) und `firefox` (Firefox nur, wenn ein anderer Browser Standard ist). Blendet die Hilfe im App-Menü aus, schaltet unnötige Dienste und Autostarts ab.
+- `claude`: Claude-Desktop-App und Claude Code (`claude` im Terminal) aus Anthropics apt-Quellen. Super+C: Claude-App, Super+Shift+C: Claude Code im Terminal, Rechtsklick im Dateimanager → Skripte → „Claude Code im Terminal“, eine Systemnotiz mit erkannter Hardware in `~/.claude/CLAUDE.md`, die Claude Code in jedem Ordner liest.
+- `gaming`: 32-Bit-Unterstützung, Nvidia-Treiber über `ubuntu-drivers`, Steam, `gamemode`, MangoHud und GOverlay, der Heroic Games Launcher, der Befehl `prime-run`, Discord als Snap.
+- `apps`: VS Code als Snap von Microsoft, `gnome-sushi` für die Datei-Vorschau mit der Leertaste, Gradia als Snap für Screenshots mit Pfeilen, Text und Schwärzen über Super+Shift+S, Spotify als Snap, der Befehl `scintilla-updates`.
+- `theme`: der Look (siehe unten).
+- `desktop`: Claude, Terminal, Steam und Discord in der Taskleiste, Ordner „Unterhaltung“, „Gaming“ und „System“ in der App-Übersicht, Scintilla-Funke als Startknopf, Aktivitäten-Knopf ausgeblendet.
+- `icons`: eigene Icons für System-Apps und orange Ordner (siehe unten).
+- `entertainment`: Streaming-Dienste als Web-Apps im App-Menü (Crunchyroll und Netflix, öffnet sich in Chrome, Chromium, Brave oder Edge als eigenes Fenster, sonst als Tab im Standardbrowser).
 
 Claude-App wieder entfernen: `sudo apt remove claude-desktop`, dann `sudo rm /etc/apt/sources.list.d/claude-desktop.list`.
 
 Claude Code wieder entfernen: `sudo apt remove claude-code`, dann `sudo rm /etc/apt/sources.list.d/claude-code.list /etc/apt/keyrings/claude-code.asc`.
 
-Entferntes zurückholen: `sudo apt install <paket>` bzw. `sudo snap install <snap>`, z. B. `sudo apt install cups` zum Drucken. Die Listen stehen oben in `steps/02-debloat.sh`. Abgeschaltete Autostarts: Datei in `~/.config/autostart/` löschen. Gesperrte Benutzerdienste: `systemctl --user unmask <dienst>`.
+Entferntes zurückholen: `sudo apt install <paket>` bzw. `sudo snap install <snap>`, z. B. `sudo apt install cups` zum Drucken. Die Listen stehen oben in `steps/03-debloat.sh`. Abgeschaltete Autostarts: Datei in `~/.config/autostart/` löschen. Gesperrte Benutzerdienste: `systemctl --user unmask <dienst>`.
 
 Steam wieder entfernen: `sudo apt remove steam-installer`.
 
@@ -38,17 +49,19 @@ bash install.sh
 
 Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
 
-Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Mehrere gehen auch (`bash install.sh claude theme`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst. Bereiche: `base` (Grundpakete), `snapshots` (Timeshift, Schnappschüsse vor apt und `install.sh`), `debloat` (Entschlacken), `claude` (Desktop-App, Claude Code, Tastenkürzel, Taskleiste, Dateimanager), `gaming` (32 Bit, Nvidia, Steam, Heroic, MangoHud, `prime-run`, Discord), `apps` (VS Code, Datei-Vorschau, Screenshots, App-Ordner), `theme` (Look), `icons` (eigene Icons für System-Apps, siehe unten), `entertainment` (Crunchyroll und Netflix als Web-Apps).
+Nur einzelne Bereiche einrichten, z. B. nur Gaming: `bash install.sh gaming`. Mehrere gehen auch (`bash install.sh claude theme`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst. Bereiche: `base` (Grundpakete), `snapshots` (Timeshift, Schnappschüsse vor apt und `install.sh`), `debloat` (Entschlacken), `claude` (Desktop-App, Claude Code, Tastenkürzel, Dateimanager, Systemnotiz), `gaming` (32 Bit, Nvidia, Steam, Heroic, MangoHud, `prime-run`, Discord), `apps` (VS Code, Datei-Vorschau, Screenshots, Spotify, `scintilla-updates`), `theme` (Look), `desktop` (Taskleiste, App-Ordner, Startknopf), `icons` (eigene Icons für System-Apps, siehe unten), `entertainment` (Crunchyroll und Netflix als Web-Apps).
 
-Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche (`01-system.sh` bis `09-icons.sh`, der Look steht in `06-theme.sh`).
+Aufbau: `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche in der Reihenfolge, in der sie laufen (`01-system.sh` bis `10-entertainment.sh`, der Look steht in `07-theme.sh`), `bin/` die Helfer-Skripte `scintilla-updates` und `scintilla-snapshot`, die `install.sh` ins System kopiert.
 
 Tests: `bash tests/run.sh` prüft ohne Systemänderung die Heroic-Release-Abfrage, die Auswertung von `scintilla-updates` und das Aufräumen der Schnappschüsse (mit Attrappen für curl, apt-get, sudo und timeshift, Daten in `tests/fixtures/`).
 
+## Icons
+
+Der Bereich `icons` (`steps/09-icons.sh`) ersetzt Icons von System-Apps: Für jede Datei `assets/icons/apps/<App-Kennung>.png` (z. B. `org.gnome.Settings.png` für „Einstellungen“) legt er eine Kopie des Starters in `~/.local/share/applications/` an, die auf das eigene Icon zeigt. Die Kopie entsteht bei jedem Lauf neu aus dem Original. Ordner im Dateimanager werden Scintilla-Orange statt Papirus-Blau (Überlagerung in `~/.local/share/icons/Papirus-Dark`, löschen macht sie wieder blau). Sichtbar nach Ab- und Anmelden. Rückgängig: die Kopie löschen. Den Startknopf (Scintilla-Funke statt GNOME-Fuß) und den ausgeblendeten Aktivitäten-Knopf daneben setzt der Bereich `desktop` (`steps/08-desktop.sh`).
+
 ## Schnappschüsse
 
-Der Bereich `icons` (`steps/09-icons.sh`) ersetzt Icons von System-Apps: Für jede Datei `assets/icons/apps/<App-Kennung>.png` (z. B. `org.gnome.Settings.png` für „Einstellungen“) legt er eine Kopie des Starters in `~/.local/share/applications/` an, die auf das eigene Icon zeigt. Die Kopie entsteht bei jedem Lauf neu aus dem Original. Außerdem zeigt der Startknopf der Taskleiste den Scintilla-Funken statt des GNOME-Fußes. Der Bereich `theme` blendet den Aktivitäten-Knopf daneben aus. Ordner im Dateimanager werden Scintilla-Orange statt Papirus-Blau (Überlagerung in `~/.local/share/icons/Papirus-Dark`, löschen macht sie wieder blau). Sichtbar nach Ab- und Anmelden. Rückgängig: die Kopie löschen.
-
-Der Bereich `snapshots` (`steps/08-snapshots.sh`) installiert Timeshift (rsync-Modus) und macht automatisch einen Schnappschuss des Systems vor jedem apt-Lauf und vor jedem Lauf von `install.sh`. Gesichert wird das System, nicht `/home`. Die Schnappschüsse liegen in `/timeshift/snapshots/` auf der Root-Partition. Es bleiben die 3 neuesten, höchstens einer pro Stunde (Einstellungen oben in `steps/08-snapshots.sh`). Selbst in der Timeshift-App angelegte Schnappschüsse löscht das Skript nie. Eine vorhandene Timeshift-Konfiguration bleibt unangetastet.
+Der Bereich `snapshots` (`steps/02-snapshots.sh`) installiert Timeshift (rsync-Modus) und macht automatisch einen Schnappschuss des Systems vor jedem apt-Lauf und vor jedem Lauf von `install.sh`. Gesichert wird das System, nicht `/home`. Die Schnappschüsse liegen in `/timeshift/snapshots/` auf der Root-Partition. Es bleiben die 3 neuesten, höchstens einer pro Stunde (Einstellungen oben in `steps/02-snapshots.sh`). Selbst in der Timeshift-App angelegte Schnappschüsse löscht das Skript nie. Eine vorhandene Timeshift-Konfiguration bleibt unangetastet. Das schützt das System vor kaputten Updates, ist aber keine Sicherung von `/home` und hilft nicht, wenn die Festplatte ausfällt.
 
 Wiederherstellen: in der Timeshift-App oder mit `sudo timeshift --restore`. Startet das System nicht mehr: vom Ubuntu-USB-Stick starten („Ubuntu ausprobieren“), Timeshift dort installieren und wiederherstellen. Wegen Dual Boot mit Windows: GRUB beim Wiederherstellen nicht neu installieren (in der App unter „Bootloader-Optionen“ abwählen, im Terminal die Frage nach GRUB mit Nein beantworten), sonst kann der Windows-Eintrag im Bootmenü fehlen.
 
@@ -58,7 +71,7 @@ Wieder entfernen: `sudo apt remove timeshift`, dann `sudo rm /etc/apt/apt.conf.d
 
 ## Updates prüfen
 
-Der Bereich `apps` installiert den Befehl `scintilla-updates`. Er zeigt vor einem Upgrade, was `sudo apt full-upgrade` tun würde, und ändert nichts. Nur wenn die Paketlisten älter als eine Stunde sind, frischt er sie vorher mit `sudo apt-get update` auf.
+Der Bereich `apps` installiert den Befehl `scintilla-updates` (Vorlage in `bin/scintilla-updates`). Er zeigt vor einem Upgrade, was `sudo apt full-upgrade` tun würde, und ändert nichts. Nur wenn die Paketlisten älter als eine Stunde sind, frischt er sie vorher mit `sudo apt-get update` auf.
 
 Im App-Menü startet „Scintilla Updates“ dieselbe Übersicht im Terminal und fragt danach, ob gleich installiert werden soll. „Scintilla Install“ startet `bash install.sh` aus dem Repo-Ordner im Terminal (alles einrichten bzw. auf den neuesten Stand bringen).
 
@@ -67,6 +80,8 @@ Angezeigt werden die Updates nach Gruppen (Security, Bug fixes (nur Namen), Thir
 Wieder entfernen: `sudo rm /usr/local/bin/scintilla-updates`, dann `rm ~/.local/share/applications/scintilla-{updates,install}.desktop ~/.local/share/icons/hicolor/scalable/apps/scintilla-{updates,install}.svg`
 
 ## Gaming
+
+Ist Secure Boot an, erscheint nach dem Neustart nach der Treiber-Installation ein blauer Bildschirm „Perform MOK management“: „Enroll MOK“ wählen und das Passwort eingeben, das bei der Treiber-Installation festgelegt wurde, sonst lädt der Nvidia-Treiber nicht. `install.sh` weist am Ende darauf hin.
 
 Spiele laufen standardmäßig auf der sparsamen Intel-Grafik, bis sie die Nvidia-Karte anfordern („on-demand“). In Steam: Rechtsklick auf ein Spiel → Eigenschaften → Startoptionen:
 
@@ -80,7 +95,7 @@ Spiele von Epic, GOG und Amazon laufen über den Heroic Games Launcher: In Heroi
 
 ## Theme
 
-Look: clean, warmes Fast-Schwarz und Claude-Orange (`#D97757`). Die Palette ist dieselbe wie in den Claude-Orange-Themes für VS Code und Windows Terminal. Der Bereich `theme` (`steps/06-theme.sh`) setzt den dunklen Modus, den Glas-Effekt [Blur My Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/), eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für GNOME-Apps und eine Palette für das Terminal (Ptyxis), die Icons `Papirus-Dark`, einen eigenen Mauszeiger (dunkel mit orangem Rand, Dateien in `assets/cursors/`, neu zeichnen mit `python3 tools/make-cursors.py`), die Schriften Nunito (Oberfläche) und JetBrains Mono (Terminal) und die Taskleiste [Simple Taskbar](https://extensions.gnome.org/extension/10448/simple-taskbar/) statt Ubuntus Dock. Dazu kommen [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/) (runde Fensterecken) und `fastfetch`: Jedes neue Terminal zeigt das Scintilla-Logo und die Systemdaten (Vorlagen in `assets/fastfetch/`). Eine eigene fastfetch-Konfiguration bleibt unangetastet. Alle Erweiterungen kommen von extensions.gnome.org und werden nach dem Ab- und wieder Anmelden sichtbar. Die Farbwerte stehen oben in `steps/06-theme.sh`. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
+Look: clean, warmes Fast-Schwarz und Claude-Orange (`#D97757`). Die Palette ist dieselbe wie in den Claude-Orange-Themes für VS Code und Windows Terminal. Der Bereich `theme` (`steps/07-theme.sh`) setzt den dunklen Modus, den Glas-Effekt [Blur My Shell](https://extensions.gnome.org/extension/3193/blur-my-shell/), eine CSS-Datei (`~/.config/gtk-4.0/gtk.css`) für GNOME-Apps und eine Palette für das Terminal (Ptyxis), die Icons `Papirus-Dark`, einen eigenen Mauszeiger (dunkel mit orangem Rand, Dateien in `assets/cursors/`, neu zeichnen mit `python3 tools/make-cursors.py`), die Schriften Nunito (Oberfläche) und JetBrains Mono (Terminal) und die Taskleiste [Simple Taskbar](https://extensions.gnome.org/extension/10448/simple-taskbar/) statt Ubuntus Dock. Dazu kommen [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/) (runde Fensterecken) und `fastfetch`: Jedes neue Terminal zeigt das Scintilla-Logo und die Systemdaten (Vorlagen in `assets/fastfetch/`). Eine eigene fastfetch-Konfiguration bleibt unangetastet. Alle Erweiterungen kommen von extensions.gnome.org und werden nach dem Ab- und wieder Anmelden sichtbar. Aktualisiert werden sie von GNOME selbst (App „Erweiterungen“). Die Farbwerte stehen oben in `steps/07-theme.sh`. Ändern, erneut ausführen: Desktop und Dock ändern sich sofort, Apps nach dem Neustart.
 
 ```bash
 bash install.sh theme        # anwenden

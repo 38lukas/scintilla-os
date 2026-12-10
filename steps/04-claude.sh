@@ -1,4 +1,4 @@
-# Scintilla OS, Schritt 4 und 5: Claude-Desktop-App und Claude Code installieren und ins System einbinden (Bereich "claude").
+# Scintilla OS, Schritt 5 und 6: Claude-Desktop-App und Claude Code installieren und ins System einbinden (Bereich "claude").
 # Wird von install.sh eingebunden (source) und nicht direkt gestartet.
 
 # Direkt gestartet: abbrechen, weil Hilfsfunktionen und set -euo pipefail aus install.sh fehlen.
@@ -24,11 +24,6 @@ readonly CLAUDE_SHORTCUTS=(
   "scintilla-claude-code|<Shift><Super>c|Claude Code|ptyxis --new-window -- claude"
 )
 
-# Apps, die in der Taskleiste angeheftet werden (Namen der .desktop-Dateien). Fehlt eine App noch,
-# blendet GNOME sie aus, bis sie installiert ist. Vorhandene Pins bleiben, neue kommen hinten dazu.
-# Rückgängig: in der Taskleiste Rechtsklick → Lösen.
-readonly PINNED_APPS=(com.anthropic.Claude.desktop org.gnome.Ptyxis.desktop steam.desktop discord_discord.desktop)
-
 # Eintrag im Dateimanager (Rechtsklick → Skripte). Der Dateiname ist der Menütext.
 # Rückgängig: rm ~/.local/share/nautilus/scripts/'Claude Code im Terminal'
 readonly NAUTILUS_SCRIPT="$HOME/.local/share/nautilus/scripts/Claude Code im Terminal"
@@ -40,7 +35,7 @@ readonly CLAUDE_NOTES="$HOME/.claude/CLAUDE.md"
 readonly NOTES_BEGIN='<!-- >>> scintilla-os >>> -->'
 readonly NOTES_END='<!-- <<< scintilla-os <<< -->'
 
-# ── Schritt 4: Claude-Desktop-App installieren ───────────────────────────────
+# ── Schritt 5: Claude-Desktop-App installieren ───────────────────────────────
 
 install_claude_desktop() {
   # Schon installiert: Schritt überspringen.
@@ -55,7 +50,7 @@ install_claude_desktop() {
   install_packages claude-desktop
 }
 
-# ── Schritt 5: Claude Code installieren ──────────────────────────────────────
+# ── Schritt 6: Claude Code installieren ──────────────────────────────────────
 
 # Claude Code ist ein eigenes Paket; die Desktop-App bringt den Befehl `claude` nicht mit.
 # Über apt statt über den Installer von claude.ai: Updates kommen dann mit `apt upgrade`.
@@ -71,19 +66,10 @@ install_claude_code() {
   install_packages claude-code
 }
 
-# ── Schritt 5.1: Claude überall erreichbar ───────────────────────────────────
+# ── Schritt 6.1: Claude überall erreichbar ───────────────────────────────────
 
 # Legt die eigenen Tastenkürzel an (Super+C: Claude-App, Super+Shift+C: Claude Code im Terminal).
 apply_claude_shortcuts() { apply_shortcuts "${CLAUDE_SHORTCUTS[@]}"; }
-
-# Heftet die Apps an die Taskleiste (Simple Taskbar und Ubuntus Dock nutzen dieselbe Favoritenliste).
-pin_apps() {
-  local app
-  for app in "${PINNED_APPS[@]}"; do
-    list_add org.gnome.shell favorite-apps "$app"
-  done
-  applied "Pinned apps: Claude, Terminal, Steam, Discord"
-}
 
 # Inhalt des Dateimanager-Skripts. Nautilus startet Skripte im geöffneten Ordner und übergibt
 # markierte Dateien in NAUTILUS_SCRIPT_SELECTED_FILE_PATHS (eine pro Zeile).
@@ -161,10 +147,9 @@ apply_claude_notes() {
   applied "Claude Code system notes (~/.claude/CLAUDE.md)"
 }
 
-# Alles aus Schritt 5.1 zusammen.
+# Alles aus Schritt 6.1 zusammen.
 integrate_claude() {
   apply_claude_shortcuts
-  pin_apps
   apply_nautilus_script
   apply_claude_notes
 }
