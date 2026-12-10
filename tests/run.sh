@@ -476,6 +476,15 @@ test_output() {
   has_line "output: info" "$out" "[Info]       Hello"
   has_line "output: result counts" "$out" "1 installed · 1 applied · 2 already set up"
   check "output: no color codes" 0 "$(grep -c $'\033' <<<"$out")"
+  # install_packages: Vorhandenes nur melden, Fehlendes an pacman geben (pacman und sudo sind Attrappen).
+  out=$(
+    . "$ROOT/lib/common.sh"
+    pacman() { [[ "$1 $2" == "-Q curl" ]]; }
+    sudo() { echo "sudo $*"; }
+    install_packages curl konsole
+  )
+  has_line "packages: present one is reported" "$out" "[Installed]  curl"
+  has_line "packages: only the missing one is installed" "$out" "sudo pacman -S --needed --noconfirm konsole"
 }
 
 # ── Ablauf ───────────────────────────────────────────────────────────────────

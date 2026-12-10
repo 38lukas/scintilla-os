@@ -6,15 +6,12 @@
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
-# Erwarteter Fingerabdruck des Signaturschlüssels von Anthropic (für Desktop-App und Claude Code gleich).
-readonly CLAUDE_KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
-
 # Hier legt GNOME eigene Tastenkürzel ab: eine Liste von Pfaden, darunter je Name, Tasten und Befehl.
 readonly MEDIA_KEYS=org.gnome.settings-daemon.plugins.media-keys
 readonly SHORTCUT_SCHEMA=org.gnome.settings-daemon.plugins.media-keys.custom-keybinding
 readonly SHORTCUT_DIR=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
 
-# Wird true nach dem ersten apt-get update eines Laufs (siehe apt_update). Eine neue Paketquelle setzt es zurück.
+# Wird true nach dem ersten apt-get update eines Laufs (siehe apt_update). Nur noch für Bereiche, die noch nicht auf Arch portiert sind.
 APT_UPDATED=false
 
 # Farben für die Konsole, dieselben wie im Theme (Orange, Grün, Rot aus steps/07-theme.sh).
@@ -34,11 +31,12 @@ if [[ -t 1 ]]; then RULE_WIDTH=$(tput cols 2>/dev/null || echo 80); ((RULE_WIDTH
 # Zähler für die Zeile unter "Result": neu installiert, eingestellt, schon vorhanden.
 COUNT_INSTALLING=0 COUNT_APPLIED=0 COUNT_INSTALLED=0
 
-# Lesbare Namen für Pakete, Snaps und Erweiterungen in der Ausgabe.
+# Lesbare Namen für Pakete (pacman, AUR), Snaps und Erweiterungen in der Ausgabe.
 # Fehlt ein Eintrag, erscheint der technische Name.
 declare -rA DISPLAY_NAMES=(
-  [curl]=curl [git]=Git [gnupg]=GnuPG
+  [curl]=curl [git]=Git [base-devel]="Build tools" [paru]="paru (AUR helper)" [konsole]=Konsole
   [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
+  [kwallet]=KWallet [xdg-desktop-portal-kde]="KDE desktop portal" [discover]=Discover
   [steam-installer]=Steam [mesa-vulkan-drivers:i386]="32-bit Vulkan drivers"
   [gamemode]=GameMode [mangohud]=MangoHud [goverlay]=GOverlay [discord]=Discord [heroic]="Heroic Games Launcher"
   [code]="Visual Studio Code" [papirus-icon-theme]="Papirus icons"
@@ -217,20 +215,22 @@ taskbar_set() {
   GSETTINGS_SCHEMA_DIR="$TASKBAR_SCHEMA_DIR" gsettings set org.gnome.shell.extensions.simple-taskbar "$1" "$2"
 }
 
-# Wahr, wenn das Paket vollständig installiert ist.
-is_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+# Wahr, wenn das Paket installiert ist (pacman kennt auch Pakete aus dem AUR).
+is_installed() { pacman -Q "$1" &>/dev/null; }
 
-# Lädt die Paketlisten, höchstens einmal pro Lauf: Danach ändern sich die Quellen nur durch
-# add_anthropic_repo oder eine neue Architektur, und die setzen APT_UPDATED zurück.
+# Lädt die apt-Paketlisten, höchstens einmal pro Lauf. Nur noch für Bereiche, die noch nicht auf Arch portiert sind.
 apt_update() {
   [[ "$APT_UPDATED" == true ]] && return 0
   sudo apt-get update
   APT_UPDATED=true
 }
 
-# Installiert apt-Pakete, die fehlen. Vorhandene werden als installiert gemeldet.
-install_packages() {
-  local pkg missing=()
+# Meldet vorhandene Pakete als installiert und installiert die fehlenden mit dem Befehl davor.
+# Argumente: Installationsbefehl in Anführungszeichen, danach die Paketnamen.
+install_missing() {
+  local pkg missing=() cmd
+  read -ra cmd <<<"$1"
+  shift
   for pkg in "$@"; do
     if is_installed "$pkg"; then installed "$pkg"; else missing+=("$pkg"); fi
   done
@@ -239,8 +239,16 @@ install_packages() {
     return
   fi
   installing "${missing[@]}"
-  apt_update
-  sudo apt-get install -y "${missing[@]}"
+  "${cmd[@]}" "${missing[@]}"
+}
+
+# Installiert Pakete aus den offiziellen Arch-Quellen, die fehlen.
+install_packages() { install_missing "sudo pacman -S --needed --noconfirm" "$@"; }
+
+# Installiert Pakete aus dem AUR, die fehlen. paru läuft als normaler Benutzer und fragt selbst nach dem Passwort.
+install_aur_packages() {
+  command -v paru >/dev/null || die "paru is missing. Run first: bash install.sh base"
+  install_missing "paru -S --needed --noconfirm" "$@"
 }
 
 # Installiert Snaps, die fehlen. Form: name oder name:classic (Snap ohne Sandbox).
@@ -274,29 +282,4 @@ apply_shortcuts() {
     list_add "$MEDIA_KEYS" custom-keybindings "$path"
     applied "Shortcut $keys: $name"
   done
-}
-
-# Trägt eine apt-Paketquelle von Anthropic ein.
-# Argumente: Schlüssel-URL, Ablageort des Schlüssels, Listendatei, Quelle ("<url> <suite> <component>").
-add_anthropic_repo() {
-  local key_url=$1 keyring=$2 list=$3 source=$4 key fpr
-
-  # Schlüssel in eine temporäre Datei laden.
-  key=$(mktemp)
-  curl -fsSL "$key_url" -o "$key"
-
-  # Vertrauensgrenze: Der Schlüssel wird nur installiert, wenn er genau einen
-  # Hauptschlüssel mit dem veröffentlichten Fingerabdruck von Anthropic enthält.
-  fpr=$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "pub" {p = 1; next} p && $1 == "fpr" {print $10; p = 0}')
-  [[ "$fpr" == "$CLAUDE_KEY_FPR" ]] || { rm -f "$key"; die "Anthropic signing key has the wrong fingerprint: ${fpr:-none}"; }
-
-  # Schlüssel ins System kopieren, temporäre Datei löschen.
-  sudo install -d -m 755 "${keyring%/*}"
-  sudo install -m 644 "$key" "$keyring"
-  rm -f "$key"
-
-  # Paketquelle eintragen; apt akzeptiert daraus nur Pakete mit diesem Schlüssel.
-  echo "deb [arch=amd64,arm64 signed-by=$keyring] $source" | sudo tee "$list" >/dev/null
-  # Neue Quelle: Die Paketlisten müssen neu geladen werden.
-  APT_UPDATED=false
 }

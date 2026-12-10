@@ -21,7 +21,7 @@ readonly WEB_APPS=(
 # Browser, die eigene App-Fenster können (--app), in dieser Reihenfolge gesucht. Form: Befehl|Kürzel.
 # Das Kürzel steht vorn in der Fensterkennung, die der Browser seinen App-Fenstern gibt (siehe unten).
 # Ohne einen davon öffnet die Web-App die Seite als normalen Tab im Standardbrowser.
-readonly APP_BROWSERS=(google-chrome\|chrome chromium\|chromium brave-browser\|brave microsoft-edge\|msedge)
+readonly APP_BROWSERS=(google-chrome\|chrome google-chrome-stable\|chrome chromium\|chromium brave-browser\|brave microsoft-edge\|msedge)
 
 # Ordner für eigene App-Menü-Einträge des Benutzers.
 readonly WEB_APP_DIR="$HOME/.local/share/applications"
@@ -50,7 +50,7 @@ install_web_apps() {
     if [[ -n "$browser" ]]; then
       exec_line="${browser%%|*} --app=$url"
       # Chromium-Browser nennen App-Fenster unter Wayland "<kürzel>-<host>__-Default". Ohne passende
-      # StartupWMClass kann GNOME das Fenster keinem Eintrag zuordnen und zeigt in der Taskleiste
+      # StartupWMClass kann der Desktop das Fenster keinem Eintrag zuordnen und zeigt in der Taskleiste
       # ein fremdes Symbol statt des Crunchyroll- bzw. Netflix-Symbols.
       host=${url#*://}
       host=${host%%/*}

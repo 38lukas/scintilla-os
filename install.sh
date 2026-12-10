@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Scintilla OS Installer: macht aus einem frischen Ubuntu 26.04 Scintilla OS.
+# Scintilla OS Installer: macht aus einem frischen Arch Linux mit KDE Plasma Scintilla OS.
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, snapshots, debloat, claude, gaming, apps, theme, desktop, icons, entertainment
-#         bash install.sh reset-theme  Look zurück auf Ubuntus Standard
+#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, entertainment
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
 # Abbrechen bei Fehlern (-e), unbekannten Variablen (-u) und Fehlern in Pipes (pipefail).
@@ -18,10 +17,12 @@ shopt -s lastpipe
 readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
-readonly AREAS=(base snapshots debloat claude gaming apps theme desktop icons entertainment)
+# Portierung auf Arch: snapshots, gaming, apps, theme, desktop und icons folgen in späteren Schritten.
+# Ihre Dateien in steps/ werden unten noch eingebunden (das definiert nur Funktionen), laufen aber nicht.
+readonly AREAS=(base debloat claude entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [snapshots]=Snapshots [debloat]=Debloat [claude]=Claude [gaming]=Gaming [apps]=Apps [theme]=Theme [desktop]=Desktop [icons]=Icons [entertainment]=Entertainment
+  [base]="Base packages" [debloat]=Debloat [claude]=Claude [entertainment]=Entertainment
 )
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
@@ -54,46 +55,15 @@ selected() { contains "$1" "${SELECTED_AREAS[@]}"; }
 # Führt die Schritte eines Bereichs aus.
 run_area() {
   case $1 in
-    base) install_base_packages ;;
-    snapshots)
-      install_timeshift
-      configure_timeshift
-      install_snapshot_helper
-      install_apt_snapshot_hook
-      install_snapshot_launcher
+    base)
+      install_base_packages
+      install_paru
       ;;
     debloat) remove_bloat ;;
     claude)
       install_claude_desktop
       install_claude_code
       integrate_claude
-      ;;
-    gaming)
-      enable_i386
-      install_nvidia_driver
-      install_steam
-      install_heroic
-      install_prime_run
-      install_gaming_snaps
-      ;;
-    apps)
-      install_app_packages
-      install_app_snaps
-      apply_app_shortcuts
-      install_updates_helper
-      install_doctor_helper
-      install_install_launcher
-      ;;
-    theme) apply_theme ;;
-    desktop)
-      pin_apps
-      set_app_folders
-      hide_activities_button
-      apply_start_icon
-      ;;
-    icons)
-      apply_app_icons
-      apply_folder_color
       ;;
     entertainment) install_web_apps ;;
   esac
@@ -105,9 +75,7 @@ main() {
   local area os='' areas
   # Kopfzeile: Systemname (falls lesbar) und was dieser Lauf macht.
   if [[ -r /etc/os-release ]]; then os=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-}"); fi
-  if [[ "${1:-}" == reset-theme ]]; then
-    areas="reset theme"
-  elif (($# == 0)); then
+  if (($# == 0)); then
     areas="all areas"
   else
     printf -v areas '%s, ' "$@"
@@ -115,13 +83,6 @@ main() {
   fi
   rule "Scintilla Install" "${os:+$os · }$areas"
 
-  # Nur den Look zurücksetzen und beenden.
-  if [[ "${1:-}" == reset-theme ]]; then
-    check_system
-    section "Reset theme"
-    reset_theme
-    return
-  fi
   # Ohne Argumente alle Bereiche, sonst nur die genannten. Unbekannte Namen brechen ab, bevor etwas passiert.
   if (($# == 0)); then
     SELECTED_AREAS=("${AREAS[@]}")
@@ -134,10 +95,6 @@ main() {
 
   # Das System wird immer geprüft (der Name steht schon in der Kopfzeile). Danach laufen die gewählten Bereiche in fester Reihenfolge.
   check_system
-  # Vor jeder Änderung ein Schnappschuss, sobald der Bereich snapshots eingerichtet ist. Fehler brechen nicht ab.
-  if [[ -x "$SNAPSHOT_HELPER" ]]; then
-    sudo "$SNAPSHOT_HELPER" "before install.sh" || log "Snapshot failed, continuing without it"
-  fi
   for area in "${AREAS[@]}"; do
     if selected "$area"; then
       section "${AREA_TITLES[$area]}"
@@ -148,23 +105,9 @@ main() {
   # Ergebnis und nächste Schritte, nur für die Bereiche, die gelaufen sind.
   section Result
   result_line
-  if selected theme; then
-    next_step "Close and reopen the terminal and apps to see the new look."
-    next_step "Log out and back in for new GNOME extensions."
-  fi
   if selected claude; then
-    next_step "Run 'claude' to sign in."
-  fi
-  if [[ "$NVIDIA_DRIVER_NEW" == true ]]; then
-    next_step "Reboot to load the Nvidia driver."
-    # Mit Secure Boot lädt der Treiber erst, wenn sein Schlüssel (MOK) beim Neustart eingetragen ist.
-    if mokutil --sb-state 2>/dev/null | grep enabled >/dev/null; then
-      next_step "Secure Boot is on: after the reboot a blue 'Perform MOK management' screen appears. Choose 'Enroll MOK' and enter the password you set during the driver installation, otherwise the Nvidia driver will not load."
-    fi
-  fi
-  if selected gaming; then
-    next_step "Start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
-    next_step "Tip: set a game's Steam launch options to 'prime-run gamemoderun mangohud %command%' for Nvidia GPU, GameMode and FPS overlay."
+    next_step "Log out and back in: this activates the shortcuts Meta+C (Claude) and Meta+Shift+C (Claude Code) and puts 'claude' on the PATH."
+    next_step "Then run 'claude' to sign in."
   fi
 }
 
