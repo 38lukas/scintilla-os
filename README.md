@@ -22,6 +22,7 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 ## Bereiche
 
 - `base`: aktualisiert das System, installiert Grundpakete (`curl`, `git`, `base-devel`, `konsole`) und den AUR-Helfer `paru`.
+- `system`: Kernel und Treiber für den Laptop: `linux-zen`, Microcode und Firmware, Intel- und Nvidia-Grafik (`nvidia-open-dkms`), Scheduler `scx_lavd`, multilib, schnelle Spiegelserver, Windows im GRUB-Menü, Bluetooth, Energieprofile und Schriften. Danach neu starten.
 - `debloat`: entfernt Überflüssiges (derzeit `discover`). Zurückholen: `sudo pacman -S <paket>`.
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.
 - `entertainment`: Google Chrome (AUR) sowie Crunchyroll und Netflix als Web-Apps im App-Menü.
@@ -33,7 +34,7 @@ Wie man etwas wieder entfernt, steht jeweils oben in der Datei des Bereichs in `
 Noch nicht für Arch und KDE gebaut:
 
 - Schnappschüsse (Snapper statt Timeshift)
-- Gaming (Nvidia, Steam, Proton)
+- Gaming (Steam, Proton)
 - Apps
 - Theme, Desktop und Icons für KDE
 
@@ -46,4 +47,4 @@ Bekannte Fehler:
 
 `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche. `assets/` und `tools/` enthalten Logo, Icons und Mauszeiger für den späteren KDE-Look.
 
-Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`) und das Entfernen markierter Blöcke.
+Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Entfernen markierter Blöcke und die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`).

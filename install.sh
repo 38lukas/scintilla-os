@@ -3,7 +3,7 @@
 # Darf mehrfach laufen: jeder Schritt prüft zuerst und überspringt, was schon erledigt ist.
 #
 # Aufruf: bash install.sh            alles einrichten
-#         bash install.sh <bereich>… nur diese Bereiche: base, debloat, claude, entertainment
+#         bash install.sh <bereich>… nur diese Bereiche: base, system, debloat, claude, entertainment
 # Die Schritte selbst stehen in steps/, gemeinsame Hilfsfunktionen in lib/common.sh.
 
 # Abbrechen bei Fehlern (-e), unbekannten Variablen (-u) und Fehlern in Pipes (pipefail).
@@ -18,10 +18,10 @@ readonly SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # Alle Bereiche in der Reihenfolge, in der sie laufen.
 # Snapshots, Gaming, Apps, Theme, Desktop und Icons werden später für Arch neu gebaut.
-readonly AREAS=(base debloat claude entertainment)
+readonly AREAS=(base system debloat claude entertainment)
 # Überschriften der Bereiche in der Ausgabe.
 declare -rA AREA_TITLES=(
-  [base]="Base packages" [debloat]=Debloat [claude]=Claude [entertainment]=Entertainment
+  [base]="Base packages" [system]=System [debloat]=Debloat [claude]=Claude [entertainment]=Entertainment
 )
 # Bereiche, die dieser Lauf ausführt (setzt main aus den Argumenten).
 SELECTED_AREAS=()
@@ -57,6 +57,20 @@ run_area() {
     base)
       install_base_packages
       install_paru
+      ;;
+    system)
+      enable_multilib
+      tune_pacman
+      install_kernel
+      install_firmware
+      install_intel_graphics
+      install_nvidia
+      install_scheduler
+      setup_mirrors
+      setup_os_prober
+      install_desktop_services
+      install_fonts
+      update_grub
       ;;
     debloat) remove_bloat ;;
     claude)
@@ -107,6 +121,13 @@ main() {
   # Ergebnis und nächste Schritte, nur für die Bereiche, die gelaufen sind.
   section Result
   result_line
+  if selected system; then
+    if ((SYSTEM_REBOOT_NEEDED)); then next_step "Reboot to load the new kernel and drivers."; fi
+    # Das von DKMS gebaute Nvidia-Modul ist nicht signiert; mit Secure Boot lädt der Kernel es nicht.
+    if has_nvidia && secure_boot_enabled; then
+      next_step "Disable Secure Boot in the BIOS: the DKMS-built Nvidia module is unsigned and will not load with it."
+    fi
+  fi
   if selected claude; then
     next_step "Log out and back in: this activates the shortcuts Meta+C (Claude) and Meta+Shift+C (Claude Code) and puts 'claude' on the PATH."
     next_step "Then run 'claude' to sign in."

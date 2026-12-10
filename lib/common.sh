@@ -29,6 +29,15 @@ declare -rA DISPLAY_NAMES=(
   [curl]=curl [git]=Git [base-devel]="Build tools" [paru]="paru (AUR helper)" [konsole]=Konsole
   [claude-desktop]="Claude Desktop" [claude-code]="Claude Code"
   [google-chrome]="Google Chrome" [kwallet]=KWallet [xdg-desktop-portal-kde]="KDE desktop portal" [discover]=Discover
+  [linux-zen]="Zen kernel" [linux-zen-headers]="Zen kernel headers" [linux-headers]="Kernel headers"
+  [intel-ucode]="Intel microcode" [linux-firmware]="Device firmware" [sof-firmware]="Sound firmware"
+  [mesa]=Mesa [lib32-mesa]="Mesa (32-bit)" [vulkan-intel]="Vulkan for Intel" [lib32-vulkan-intel]="Vulkan for Intel (32-bit)"
+  [intel-media-driver]="Intel video acceleration" [nvidia-open-dkms]="Nvidia driver (open, DKMS)"
+  [nvidia-utils]="Nvidia libraries" [lib32-nvidia-utils]="Nvidia libraries (32-bit)" [nvidia-settings]="Nvidia settings"
+  [nvidia-prime]="prime-run (Nvidia offload)" [scx-scheds]="sched_ext schedulers" [reflector]="Reflector (mirror list)"
+  [os-prober]="os-prober (finds Windows)" [bluez]=Bluetooth [bluez-utils]="Bluetooth tools"
+  [power-profiles-daemon]="Power profiles" [noto-fonts]="Noto fonts" [noto-fonts-emoji]="Noto emoji font"
+  [noto-fonts-cjk]="Noto CJK fonts"
 )
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
@@ -112,6 +121,37 @@ write_if_changed() {
   installing "$name"
   mkdir -p "${dest%/*}"
   printf '%s\n' "$content" >"$dest"
+}
+
+# Setzt in einer Systemdatei die Zeile KEY=VALUE (über sudo), nur wenn sie abweicht. Eine vorhandene Zeile
+# mit dem Schlüssel wird ersetzt, sonst kommt die Zeile ans Ende. Argumente: Datei, Schlüssel, Wert.
+# Danach steht in CONF_CHANGED, ob die Datei geändert wurde (1) oder schon passte (0).
+set_conf_value() {
+  local file=$1 key=$2 value=$3 content
+  CONF_CHANGED=0
+  if grep -qxF -- "$key=$value" "$file"; then
+    installed "$key=$value"
+    return
+  fi
+  # Über ENVIRON statt -v, weil awk in -v-Werten Backslashes auswertet. Erst ganz lesen, dann schreiben;
+  # tee statt mv erhält Besitzer und Rechte der Datei.
+  content=$(K=$key V=$value awk '
+    index($0, ENVIRON["K"] "=") == 1 { if (!done) print ENVIRON["K"] "=" ENVIRON["V"]; done = 1; next }
+    { print }
+    END { if (!done) print ENVIRON["K"] "=" ENVIRON["V"] }' "$file")
+  printf '%s\n' "$content" | sudo tee "$file" >/dev/null
+  CONF_CHANGED=1
+  applied "$key=$value ($file)"
+}
+
+# Aktiviert eine systemd-Unit, falls sie es noch nicht ist. Argumente: Unit, optional --now (auch sofort starten).
+enable_unit() {
+  if systemctl is-enabled --quiet "$1" 2>/dev/null; then
+    installed "$1" enabled
+    return
+  fi
+  sudo systemctl enable ${2:+"$2"} "$1"
+  applied "Enabled $1"
 }
 
 # Löscht den Block zwischen zwei Markierungszeilen (Datei, Anfang, Ende). Fehlt die Endmarkierung, bleibt die
