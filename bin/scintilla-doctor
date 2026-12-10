@@ -311,6 +311,8 @@ check_btrfs() {
   compress=$(tr ',' '\n' <<<"$options" | grep -m 1 '^compress' || true)
   if ((errors > 0)); then
     report FAIL Btrfs "$errors device errors on / (btrfs device stats /): back up your data and check the SSD"
+  elif [[ -z "$compress" ]] && findmnt --fstab -no OPTIONS / 2>/dev/null | grep -q 'compress'; then
+    report WARN Btrfs "compression is set in /etc/fstab, active after a reboot"
   elif [[ -z "$compress" ]]; then
     report WARN Btrfs "no compress option on /: bash install.sh system, then reboot"
   elif [[ -z "$stats" ]]; then
