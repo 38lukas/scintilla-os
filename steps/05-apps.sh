@@ -14,7 +14,7 @@ readonly APP_BROWSERS=(google-chrome\|chrome google-chrome-stable\|chrome chromi
 
 readonly AUR_APP_PACKAGES=(google-chrome visual-studio-code-bin)
 
-readonly APP_PACKAGES=(discord)
+readonly APP_PACKAGES=(discord spotify-launcher)
 
 readonly WEB_APP_DIR="$HOME/.local/share/applications"
 

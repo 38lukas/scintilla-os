@@ -26,7 +26,7 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 - `snapshots`: Schnappschüsse von `/` mit Snapper, vor jedem Paket-Update und im GRUB-Menü startbar (siehe unten). Braucht btrfs mit dem Subvolume `@` als `/`, sonst überspringt sich der Bereich.
 - `debloat`: entfernt Überflüssiges (derzeit `discover`). Zurückholen: `sudo pacman -S <paket>`.
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.
-- `apps`: Google Chrome und VS Code (AUR), Discord sowie Crunchyroll und Netflix als Web-Apps im App-Menü. Dazu die App „Scintilla Orbit“ und die Scintilla-Befehle (siehe unten) sowie `pacman-contrib` für deren Werkzeuge `checkupdates` und `paccache`.
+- `apps`: Google Chrome und VS Code (AUR), Discord, Spotify (`spotify-launcher`, lädt Spotify beim ersten Start von Spotifys Servern) sowie Crunchyroll und Netflix als Web-Apps im App-Menü. Dazu die App „Scintilla Orbit“ und die Scintilla-Befehle (siehe unten) sowie `pacman-contrib` für deren Werkzeuge `checkupdates` und `paccache`.
 - `gaming`: Steam, Heroic Games Launcher (AUR), GameMode und MangoHud. Nimmt den Benutzer in die Gruppe `gamemode` auf und startet Steam und Heroic mit `prime-run` auf der Nvidia-Karte (eigene Starter in `~/.local/share/applications`). Braucht multilib aus `system`.
 - `theme`: der Scintilla-Look, warmes Fast-Schwarz mit Terrakotta-Orange (siehe unten). Danach ab- und wieder anmelden.
 
