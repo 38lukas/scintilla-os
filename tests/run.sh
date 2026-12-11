@@ -925,6 +925,107 @@ test_power() {
   has_line "power: active local user needs no password" "$(<"$TMP/apps-org.scintilla.power.policy")" "      <allow_active>yes</allow_active>"
 }
 
+# ── Schritt 11: Anmeldebildschirm ("theme") ──────────────────────────────────
+
+# Testet die globalen Kopien von Farbschema und Mauszeiger für den Anmeldebildschirm und deren Entfernen.
+test_login_screen() {
+  local bin="$TMP/ls-bin" store="$TMP/ls-store" log="$TMP/ls-calls.log" home="$TMP/ls-home" root="$TMP/ls-root" out
+  # shellcheck disable=SC2016  # die Variablen sollen erst beim eval ausgewertet werden
+  local load='HOME=$home SCRIPT_DIR=$ROOT PATH="$bin:$PATH"; . "$ROOT/lib/common.sh"; . "$ROOT/steps/07-theme.sh"'
+  mkdir -p "$home"
+  theme_stubs "$bin" "$store" "$log"
+
+  out=$(eval "$load"; sudo() { "$@"; }; install_login_theme_files "$root"; install_login_theme_files "$root")
+  check "login screen: color scheme and cursor copied" "1|yes" \
+    "$(grep -cx 'Name=Scintilla' "$root/usr/share/color-schemes/Scintilla.colors")|$([[ -f "$root/usr/share/icons/Scintilla/index.theme" ]] && echo yes || echo no)"
+  check "login screen: second run changes nothing" 2 "$(grep -c '^\[Installed\].*(login screen)' <<<"$out")"
+  out=$(eval "$load"; sudo() { "$@"; }; remove_login_theme_files "$root"; remove_login_theme_files "$root")
+  check "login screen: reset removes both once" "2|no|no" \
+    "$(grep -c '^\[Applied\]    Removed' <<<"$out")|$([[ -e "$root/usr/share/color-schemes/Scintilla.colors" ]] && echo yes || echo no)|$([[ -e "$root/usr/share/icons/Scintilla" ]] && echo yes || echo no)"
+}
+
+# ── Schritt 12: Proton-GE (scintilla-proton, Bereich "gaming") ───────────────
+
+# Legt Attrappen für curl, sha512sum, tar und pgrep an; die Datei net-off schaltet das Netz ab, hash die Prüfsumme.
+proton_stubs() {
+  local dir="$TMP/proton" url=https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-17
+  rm -rf "$dir"
+  mkdir -p "$dir/home"
+  printf '%s' "$(printf 'a%.0s' {1..128})" >"$dir/hash"
+  cat >"$dir/release.json" <<EOF
+{"tag_name": "GE-Proton11-17", "assets": [
+  {"browser_download_url": "$url/GE-Proton11-17-x86_64.sha512sum"},
+  {"browser_download_url": "$url/GE-Proton11-17-x86_64.tar.gz"}]}
+EOF
+  stub "$dir/bin" curl <<EOF
+#!/bin/sh
+[ ! -e "$dir/net-off" ] || exit 6
+out='' url=''
+while [ \$# -gt 0 ]; do
+  case \$1 in -o) out=\$2; shift 2 ;; -H | --max-time | --connect-timeout | --retry) shift 2 ;; -*) shift ;; *) url=\$1; shift ;; esac
+done
+echo "curl \$url" >>"$dir/calls"
+case \$url in
+  *api.github.com*) cat "$dir/release.json" ;;
+  *.sha512sum) printf '%s  %s\n' "\$(printf '%0128d' 0 | tr 0 a)" "\${url##*/}" >"\$out" ;;
+  *) echo tarball >"\$out" ;;
+esac
+EOF
+  stub "$dir/bin" sha512sum <<<"#!/bin/sh"$'\n'"printf '%s  %s\n' \"\$(cat \"$dir/hash\")\" \"\$1\""
+  stub "$dir/bin" tar <<<$'#!/bin/sh\nname=$(basename "$2" .tar.gz)\nmkdir -p "$4/$name"\ntouch "$4/$name/compatibilitytool.vdf"'
+  stub "$dir/bin" pgrep <<<$'#!/bin/sh\nexit 1'
+}
+
+# Startet scintilla-proton mit den Attrappen.
+run_proton() { HOME="$TMP/proton/home" PATH="$TMP/proton/bin:$PATH" bash "$ROOT/bin/scintilla-proton" "$@" 2>&1; }
+
+# Testet Status, Installieren, Aufräumen alter Versionen, falsche Prüfsumme, fehlendes Netz, Argumente und den Schritt in "gaming".
+test_proton() {
+  local compat="$TMP/proton/home/.local/share/Steam/compatibilitytools.d" out
+  proton_stubs
+  check "proton: status" "installed=|latest=GE-Proton11-17|steam_running=no" "$(run_proton status | paste -sd '|')"
+  touch "$TMP/proton/net-off"
+  check "proton: status without network" "installed=|latest=|steam_running=no" "$(run_proton status | paste -sd '|')"
+  out=$(run_proton install)
+  check "proton: install without network fails" "1|no" "$?|$([[ -d "$compat" ]] && echo yes || echo no)"
+  rm "$TMP/proton/net-off"
+
+  mkdir -p "$compat/GE-Proton9-27" "$compat/GE-Proton10-25" "$compat/my-proton"
+  out=$(run_proton install)
+  check "proton: install keeps the newest two, foreign tools stay" "0|GE-Proton10-25,GE-Proton11-17-x86_64|my-proton" \
+    "$?|$(run_proton status | sed -n 's/^installed=//p')|$(ls "$compat" | grep -v GE-Proton)"
+  has_line "proton: restart hint" "$out" 'Restart Steam, then choose "GE-Proton11-17" in a game'\''s Properties > Compatibility.'
+  check "proton: no temporary folder left" 0 "$(find "$compat" -maxdepth 1 -name '.scintilla-proton.*' | wc -l)"
+  out=$(run_proton install)
+  has_line "proton: second install changes nothing" "$out" "GE-Proton11-17 is already installed."
+
+  rm -rf "$compat/GE-Proton11-17-x86_64"
+  echo bad >"$TMP/proton/hash"
+  out=$(run_proton install)
+  check "proton: checksum mismatch aborts and cleans up" "1|no|0" \
+    "$?|$([[ -e "$compat/GE-Proton11-17-x86_64" ]] && echo yes || echo no)|$(find "$compat" -maxdepth 1 -name '.scintilla-proton.*' | wc -l)"
+  has_line "proton: checksum message" "$out" "[Error] Checksum mismatch for GE-Proton11-17-x86_64.tar.gz. The download was deleted, nothing was installed."
+
+  check "proton: wrong arguments fail" "1|1|1" "$(run_proton >/dev/null; echo $?)|$(run_proton status x >/dev/null; echo $?)|$(run_proton remove >/dev/null; echo $?)"
+
+  out=$(
+    HOME="$TMP/proton/home" SCRIPT_DIR=$ROOT PATH="$TMP/proton/bin:$PATH"
+    . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"; . "$ROOT/steps/06-gaming.sh"
+    install_if_changed() { cat >/dev/null; }
+    install_proton_ge
+  )
+  has_line "gaming: existing GE-Proton is kept" "$out" "[Installed]  GE-Proton (GE-Proton10-25)"
+  rm -rf "$compat"
+  touch "$TMP/proton/net-off"
+  out=$(
+    HOME="$TMP/proton/home" SCRIPT_DIR=$ROOT PATH="$TMP/proton/bin:$PATH"
+    . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"; . "$ROOT/steps/06-gaming.sh"
+    install_if_changed() { cat >/dev/null; }
+    install_proton_ge 2>&1
+  )
+  has_line "gaming: no network is only a hint" "$out" "[Info]       GE-Proton was not installed (no network?). Try again later: scintilla-proton install"
+}
+
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 test_marked_block
@@ -937,5 +1038,7 @@ test_scintilla_apps
 test_orbit
 test_theme
 test_snapshots
-exit "$failed"
+test_login_screen
+test_proton
 test_power
+exit "$failed"

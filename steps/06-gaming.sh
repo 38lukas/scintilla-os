@@ -1,6 +1,7 @@
 # Scintilla OS, Schritt 8: Steam, Heroic, GameMode und MangoHud installieren (Bereich "gaming").
 # Entfernen: sudo pacman -Rns steam gamemode lib32-gamemode mangohud lib32-mangohud heroic-games-launcher-bin
 # und ~/.local/share/applications/{steam,heroic}.desktop löschen.
+# Proton-GE entfernen: sudo rm /usr/local/bin/scintilla-proton, dann rm -r ~/.local/share/Steam/compatibilitytools.d/GE-Proton*
 
 [[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh gaming" >&2; exit 1; }
 
@@ -12,6 +13,8 @@ readonly AUR_GAMING_PACKAGES=(heroic-games-launcher-bin)
 
 readonly LAUNCHER_SOURCE_DIR=/usr/share/applications
 readonly NVIDIA_LAUNCHER_IDS=(steam heroic)
+
+readonly PROTON_COMMAND=scintilla-proton
 
 GAMING_RELOGIN_NEEDED=0
 
@@ -67,4 +70,21 @@ setup_nvidia_launchers() {
     return
   fi
   for id in "${NVIDIA_LAUNCHER_IDS[@]}"; do nvidia_launcher "$id"; done
+}
+
+# ── Schritt 8.3: Proton-GE ───────────────────────────────────────────────────
+
+# Installiert den Befehl scintilla-proton und einmal die neueste Proton-GE-Version, falls noch keine da ist.
+install_proton_ge() {
+  local status
+  install_if_changed "$SCINTILLA_BIN_DIR/$PROTON_COMMAND" 755 "$PROTON_COMMAND" <"$SCRIPT_DIR/bin/$PROTON_COMMAND"
+  status=$(bash "$SCRIPT_DIR/bin/$PROTON_COMMAND" status)
+  if grep -q '^installed=.' <<<"$status"; then
+    installed "GE-Proton" "$(sed -n 's/^installed=//p' <<<"$status")"
+    return
+  fi
+  installing "GE-Proton"
+  if ! bash "$SCRIPT_DIR/bin/$PROTON_COMMAND" install; then
+    log "GE-Proton was not installed (no network?). Try again later: $PROTON_COMMAND install"
+  fi
 }

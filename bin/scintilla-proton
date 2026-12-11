@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Scintilla OS: Proton-GE (GloriousEggroll) für Steam installieren und aktuell halten, ohne sudo.
+# Aufruf: scintilla-proton status | install
+#   status:  liest nur; gibt key=value-Zeilen aus (installed, latest, steam_running). Ohne Netz bleibt latest leer.
+#   install: lädt die neueste Version, prüft die Prüfsumme und entpackt sie nach compatibilitytools.d;
+#            von den GE-Proton-Ordnern bleiben die neuesten PROTON_KEEP.
+# Wieder entfernen: sudo rm /usr/local/bin/scintilla-proton, dann rm -r ~/.local/share/Steam/compatibilitytools.d/GE-Proton*
+set -euo pipefail
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+readonly RELEASE_API=https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest
+readonly DOWNLOAD_PREFIX=https://github.com/GloriousEggroll/proton-ge-custom/releases/download
+readonly API_TIMEOUT=10
+readonly PROTON_KEEP=2
+
+if [[ -t 1 ]]; then
+  readonly C_ACCENT=$'\033[1;38;2;226;121;78m' C_RED=$'\033[1;38;2;224;108;117m' C_BOLD=$'\033[1m' C_RESET=$'\033[0m'
+else
+  readonly C_ACCENT='' C_RED='' C_BOLD='' C_RESET=''
+fi
+
+# Eigener Download-Ordner (leer: keiner angelegt); on_exit räumt ihn auf.
+work=""
+
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+# Gibt eine Fehlermeldung aus und bricht ab.
+fail() { printf '%s[Error]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
+
+# Gibt eine Fortschrittszeile aus.
+step() { printf '%s==>%s %s%s%s\n' "$C_ACCENT" "$C_RESET" "$C_BOLD" "$*" "$C_RESET"; }
+
+# Löscht den Download-Ordner, auch nach einem Fehler.
+on_exit() { if [[ -n "$work" ]]; then rm -rf "$work"; fi; }
+
+# Gibt den Ordner für eigene Kompatibilitätswerkzeuge im echten Steam-Pfad aus (~/.steam/root zeigt meist auf ~/.local/share/Steam).
+compat_dir() {
+  local root="$HOME/.local/share/Steam"
+  if [[ -d "$HOME/.steam/root" ]]; then root=$(readlink -f "$HOME/.steam/root"); fi
+  printf '%s/compatibilitytools.d' "$root"
+}
+
+# Gibt die installierten GE-Proton-Ordner aus, einer pro Zeile, älteste zuerst.
+installed_versions() {
+  local dir path
+  dir=$(compat_dir)
+  [[ -d "$dir" ]] || return 0
+  for path in "$dir"/GE-Proton*/; do
+    [[ -d "$path" ]] && basename "$path"
+  done | sort -V
+}
+
+# Gibt die Release-Daten der neuesten Version aus GitHub aus (leer ohne Netz).
+release_json() { curl -fsSL --max-time "$API_TIMEOUT" -H 'Accept: application/vnd.github+json' "$RELEASE_API" 2>/dev/null || true; }
+
+# Gibt den Namen der neuesten Version aus den Release-Daten aus, nur wenn er wie GE-Proton10-25 aussieht.
+latest_tag() {
+  local tag
+  tag=$(grep -o '"tag_name": *"[^"]*"' <<<"$1" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/') || true
+  [[ "$tag" =~ ^GE-Proton[0-9]+-[0-9]+$ ]] && printf '%s' "$tag"
+  return 0
+}
+
+# Gibt die Download-Adresse einer Datei des Releases aus (Release-Daten, Version, Dateiname), nur aus dem offiziellen Repo.
+asset_url() {
+  local url
+  url=$(grep -o '"browser_download_url": *"[^"]*"' <<<"$1" | sed 's/.*"\([^"]*\)"$/\1/' | grep -xF "$DOWNLOAD_PREFIX/$2/$3" | head -n 1) || true
+  printf '%s' "$url"
+}
+
+# Wahr, wenn Steam läuft.
+steam_running() { pgrep -x steam >/dev/null 2>&1; }
+
+# ── Schritt 1: Status ────────────────────────────────────────────────────────
+
+# Gibt installierte Versionen, neueste Version und Steam-Zustand als key=value aus.
+show_status() {
+  local installed running=no
+  installed=$(installed_versions | paste -sd ,)
+  if steam_running; then running=yes; fi
+  printf 'installed=%s\nlatest=%s\nsteam_running=%s\n' "$installed" "$(latest_tag "$(release_json)")" "$running"
+}
+
+# ── Schritt 2: Installieren ──────────────────────────────────────────────────
+
+# Lädt die neueste Version, prüft sie und entpackt sie (Release-Daten, Version, Zielordner).
+download_and_unpack() {
+  local json=$1 tag=$2 dir=$3 name tar_url='' sum_url='' expected actual
+  # Neuere Releases heißen GE-Proton11-17-x86_64.tar.gz, ältere GE-Proton10-25.tar.gz; der Ordner im Archiv heißt genauso.
+  for name in "$tag-x86_64" "$tag"; do
+    tar_url=$(asset_url "$json" "$tag" "$name.tar.gz")
+    sum_url=$(asset_url "$json" "$tag" "$name.sha512sum")
+    [[ -z "$tar_url" || -z "$sum_url" ]] || break
+  done
+  [[ -n "$tar_url" && -n "$sum_url" ]] || fail "Release $tag has no x86_64 .tar.gz with a .sha512sum."
+
+  mkdir -p "$dir"
+  # Im Zielordner, damit das fertige Verzeichnis nur umbenannt wird; Steam übergeht versteckte Ordner ohne compatibilitytool.vdf.
+  work=$(mktemp -d "$dir/.scintilla-proton.XXXXXX")
+  step "Downloading $name"
+  curl -fL --connect-timeout 15 --retry 2 -s -o "$work/$name.sha512sum" "$sum_url" || fail "Download of $name.sha512sum failed."
+  curl -fL --connect-timeout 15 --retry 2 --progress-bar -o "$work/$name.tar.gz" "$tar_url" || fail "Download of $name.tar.gz failed."
+
+  step "Checking the SHA-512 checksum"
+  expected=$(awk 'NR == 1 { print $1 }' "$work/$name.sha512sum")
+  actual=$(sha512sum "$work/$name.tar.gz" | awk '{ print $1 }')
+  if [[ ! "$expected" =~ ^[0-9a-f]{128}$ || "$expected" != "$actual" ]]; then
+    rm -f "$work/$name.tar.gz"
+    fail "Checksum mismatch for $name.tar.gz. The download was deleted, nothing was installed."
+  fi
+
+  step "Unpacking to $dir"
+  mkdir "$work/unpacked"
+  tar -xzf "$work/$name.tar.gz" -C "$work/unpacked" || fail "Could not unpack $name.tar.gz."
+  [[ -f "$work/unpacked/$name/compatibilitytool.vdf" ]] || fail "$name.tar.gz does not contain $name/compatibilitytool.vdf, nothing was installed."
+  mv -T "$work/unpacked/$name" "$dir/$name"
+}
+
+# Löscht ältere GE-Proton-Ordner, die neuesten PROTON_KEEP bleiben.
+prune_old_versions() {
+  local dir name old=()
+  dir=$(compat_dir)
+  mapfile -t old < <(installed_versions | head -n "-$PROTON_KEEP")
+  for name in "${old[@]}"; do
+    [[ "$name" == GE-Proton* ]] || continue
+    rm -rf "${dir:?}/$name"
+    echo "Removed old version $name."
+  done
+}
+
+# Installiert die neueste Version, falls sie fehlt, und räumt alte Versionen auf.
+install_latest() {
+  local dir json tag
+  dir=$(compat_dir)
+  json=$(release_json)
+  tag=$(latest_tag "$json")
+  [[ -n "$tag" ]] || fail "Could not get the latest GE-Proton version from GitHub. Check the network and try again."
+
+  if [[ -d "$dir/$tag-x86_64" || -d "$dir/$tag" ]]; then
+    echo "$tag is already installed."
+  else
+    download_and_unpack "$json" "$tag" "$dir"
+    echo "$tag installed in $dir."
+    echo "Restart Steam, then choose \"$tag\" in a game's Properties > Compatibility."
+    if steam_running; then echo "Steam is running: it only sees the new version after a restart."; fi
+  fi
+  prune_old_versions
+}
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+trap on_exit EXIT
+
+(($# == 1)) || fail "Usage: scintilla-proton status | install"
+case $1 in
+  status) show_status ;;
+  install) install_latest ;;
+  *) fail "Usage: scintilla-proton status | install" ;;
+esac

@@ -85,10 +85,12 @@ run_area() {
       install_heroic
       join_gamemode_group
       setup_nvidia_launchers
+      install_proton_ge
       ;;
     theme)
       install_theme_packages
       apply_theme
+      install_login_theme_files
       ;;
   esac
 }
@@ -113,9 +115,12 @@ main() {
     check_system
     section "Reset theme"
     reset_theme
+    remove_login_theme_files
     section Result
     result_line
     next_step "Log out and back in: fonts and app icons return to the Plasma defaults everywhere after that."
+    next_step "The desktop wallpaper stays. Change it via right-click on the desktop > Desktop and Wallpaper."
+    next_step "Login screen: System Settings > Login Screen > Reset to Default Settings."
     return
   fi
   if (($# == 0)); then
@@ -157,6 +162,7 @@ main() {
   fi
   if selected theme; then
     next_step "Log out and back in: fonts, cursor and app icons apply everywhere after that."
+    next_step "Login screen: System Settings > Login Screen > Apply Plasma Settings… (colors, cursor, fonts)."
   fi
 }
 

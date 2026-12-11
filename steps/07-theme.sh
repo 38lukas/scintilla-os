@@ -63,6 +63,10 @@ readonly FASTFETCH_SRC="$SCRIPT_DIR/assets/fastfetch"
 readonly FASTFETCH_DIR="$HOME/.config/fastfetch"
 readonly FASTFETCH_MARKER='// managed by scintilla-os'
 
+# Der Anmeldebildschirm übernimmt Farbschema und Mauszeiger nur aus den globalen Ordnern ("Plasma-Einstellungen anwenden").
+readonly LOGIN_COLOR_SCHEME_FILE="/usr/share/color-schemes/$THEME_NAME.colors"
+readonly LOGIN_CURSOR_DIR="/usr/share/icons/$THEME_NAME"
+
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
 # Wandelt eine Hex-Farbe in RGB-Zahlen mit Trennzeichen um: '#E2794E' ';' -> '226;121;78'.
@@ -243,8 +247,10 @@ icon_launcher() {
 
 # ── Schritt 9: Pakete installieren ───────────────────────────────────────────
 
-# Installiert die Schriften Nunito und JetBrains Mono sowie fastfetch.
-install_theme_packages() { install_packages "${THEME_PACKAGES[@]}"; }
+# Installiert die Schriften Nunito und JetBrains Mono und fastfetch.
+install_theme_packages() {
+  install_packages "${THEME_PACKAGES[@]}"
+}
 
 # ── Schritt 9.1: Farbschema ──────────────────────────────────────────────────
 
@@ -418,7 +424,36 @@ apply_fastfetch() {
   write_if_changed "$FASTFETCH_DIR/scintilla-logo.txt" "fastfetch logo" <"$FASTFETCH_SRC/logo.txt"
 }
 
-# ── Schritt 9.8: Zurücksetzen (`bash install.sh reset-theme`) ────────────────
+# ── Schritt 9.8: Anmeldebildschirm (Plasma Login Manager) ────────────────────
+
+# Legt Farbschema und Mauszeiger global ab, damit der Anmeldebildschirm sie übernehmen kann (Wurzelordner nur für Tests).
+install_login_theme_files() {
+  local root=${1:-}
+  color_scheme | install_if_changed "$root$LOGIN_COLOR_SCHEME_FILE" 644 "$THEME_NAME color scheme (login screen)"
+  if diff -rq --no-dereference "$CURSOR_SRC" "$root$LOGIN_CURSOR_DIR" &>/dev/null; then
+    installed "$THEME_NAME cursor theme (login screen)"
+    return
+  fi
+  installing "$THEME_NAME cursor theme (login screen)"
+  sudo rm -rf "$root${LOGIN_CURSOR_DIR:?}"
+  sudo mkdir -p "$root${LOGIN_CURSOR_DIR%/*}"
+  sudo cp -a --no-preserve=ownership "$CURSOR_SRC" "$root$LOGIN_CURSOR_DIR"
+}
+
+# Entfernt die globalen Kopien von Farbschema und Mauszeiger, wenn sie von Scintilla OS stammen (Wurzelordner nur für Tests).
+remove_login_theme_files() {
+  local root=${1:-}
+  if [[ -f "$root$LOGIN_COLOR_SCHEME_FILE" ]] && grep -qxF "Name=$THEME_NAME" "$root$LOGIN_COLOR_SCHEME_FILE"; then
+    sudo rm "$root$LOGIN_COLOR_SCHEME_FILE"
+    applied "Removed $LOGIN_COLOR_SCHEME_FILE"
+  fi
+  if cmp -s "$CURSOR_SRC/index.theme" "$root$LOGIN_CURSOR_DIR/index.theme"; then
+    sudo rm -rf "$root${LOGIN_CURSOR_DIR:?}"
+    applied "Removed $LOGIN_CURSOR_DIR"
+  fi
+}
+
+# ── Schritt 9.9: Zurücksetzen (`bash install.sh reset-theme`) ────────────────
 
 # Stellt Plasmas Standard-Look wieder her; Pakete, Pins und die abgelegten Theme-Dateien bleiben.
 reset_theme() {

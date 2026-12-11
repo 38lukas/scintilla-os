@@ -27,7 +27,7 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 - `debloat`: entfernt Überflüssiges (derzeit `discover`). Zurückholen: `sudo pacman -S <paket>`.
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.
 - `apps`: Google Chrome und VS Code (AUR), Discord, Spotify (`spotify-launcher`, lädt Spotify beim ersten Start von Spotifys Servern) sowie Crunchyroll und Netflix als Web-Apps im App-Menü. Dazu die App „Scintilla Orbit“ und die Scintilla-Befehle (siehe unten) sowie `pacman-contrib` für deren Werkzeuge `checkupdates` und `paccache`.
-- `gaming`: Steam, Heroic Games Launcher (AUR), GameMode und MangoHud. Nimmt den Benutzer in die Gruppe `gamemode` auf und startet Steam und Heroic mit `prime-run` auf der Nvidia-Karte (eigene Starter in `~/.local/share/applications`). Braucht multilib aus `system`.
+- `gaming`: Steam, Heroic Games Launcher (AUR), GameMode und MangoHud. Nimmt den Benutzer in die Gruppe `gamemode` auf und startet Steam und Heroic mit `prime-run` auf der Nvidia-Karte (eigene Starter in `~/.local/share/applications`). Dazu der Befehl `scintilla-proton` und, falls noch keine Version da ist, die neueste Proton-GE (siehe unten). Braucht multilib aus `system`.
 - `theme`: der Scintilla-Look, warmes Fast-Schwarz mit Terrakotta-Orange (siehe unten). Danach ab- und wieder anmelden.
 
 Wie man etwas wieder entfernt, steht jeweils oben in der Datei des Bereichs in `steps/`.
@@ -87,15 +87,24 @@ Wieder entfernen: siehe oben in `steps/08-snapshots.sh`, dann `sudo rm /usr/loca
 - **Leiste**: Der Startknopf bekommt den Scintilla-Funken; Claude, Konsole, Steam und Discord werden angeheftet, falls sie fehlen. Die Leiste wird nie neu aufgebaut, vorhandene Pins bleiben, wo sie sind.
 - **Terminal**: oranger Prompt als markierter Block in `~/.bashrc`; `fastfetch` begrüßt in jedem neuen Terminal mit Logo und Systemdaten (`~/.config/fastfetch`).
 
-Farbschema, Mauszeiger und Leiste brauchen eine laufende Plasma-Sitzung, sonst überspringt das Skript sie. Hintergrundbild und Fenster-Effekte fasst es nicht an.
+- **Anmeldebildschirm** (Plasma Login Manager): Farbschema und Mauszeiger werden zusätzlich nach `/usr/share/color-schemes` und `/usr/share/icons` kopiert (mit sudo), denn nur von dort übernimmt der Anmeldebildschirm sie. Übernehmen muss man sie selbst: Systemeinstellungen → Anmeldebildschirm → „Plasma-Einstellungen anwenden …“ (Farben, Mauszeiger, Schriften).
 
-`bash install.sh reset-theme` stellt Breeze Dunkel, den Breeze-Mauszeiger und Plasmas Standardschriften wieder her und entfernt die Starter-Kopien, den Prompt-Block und die fastfetch-Dateien, jeweils nur, wenn sie von Scintilla OS stammen. Pakete, Pins und die abgelegten Theme-Dateien bleiben.
+Farbschema, Mauszeiger und Leiste brauchen eine laufende Plasma-Sitzung, sonst überspringt das Skript sie. Fenster-Effekte fasst es nicht an.
+
+`bash install.sh reset-theme` stellt Breeze Dunkel, den Breeze-Mauszeiger und Plasmas Standardschriften wieder her und entfernt die Starter-Kopien, den Prompt-Block, die fastfetch-Dateien und die globalen Kopien von Farbschema und Mauszeiger, jeweils nur, wenn sie von Scintilla OS stammen. Pakete, Pins, die abgelegten Theme-Dateien und der Desktop-Hintergrund bleiben (ändern: Rechtsklick auf den Desktop → „Arbeitsfläche und Hintergrundbild einrichten“). Den Anmeldebildschirm setzt man unter Systemeinstellungen → Anmeldebildschirm → „Auf Standardeinstellungen zurücksetzen“ zurück.
+
+## Proton-GE
+
+`scintilla-proton` (Vorlage in `bin/`, installiert vom Bereich `gaming` nach `/usr/local/bin`) holt Proton-GE von GloriousEggroll aus GitHub, ohne sudo:
+
+- `status`: `key=value`-Zeilen: `installed=` (GE-Proton-Ordner in `compatibilitytools.d` des Steam-Ordners, meist `~/.local/share/Steam`), `latest=` (neueste Version laut GitHub, ohne Netz leer) und `steam_running=yes|no`.
+- `install`: lädt die neueste Version samt `.sha512sum`, prüft die Prüfsumme (bei Abweichung wird der Download gelöscht und nichts installiert) und entpackt sie nach `compatibilitytools.d`, nur wenn sie fehlt. Von den GE-Proton-Ordnern bleiben die neuesten zwei, ältere werden gelöscht; andere Werkzeuge dort bleiben unangetastet.
+
+Danach Steam neu starten und im Spiel unter Eigenschaften → Kompatibilität „GE-Proton…“ wählen. Neue Versionen: `scintilla-proton install` erneut ausführen.
+
+Wieder entfernen: `sudo rm /usr/local/bin/scintilla-proton`, dann `rm -r ~/.local/share/Steam/compatibilitytools.d/GE-Proton*`
 
 ## Stand des Umbaus
-
-Noch nicht für Arch und KDE gebaut:
-
-- Proton-GE (optional, später)
 
 Bekannte Fehler:
 
@@ -104,6 +113,6 @@ Bekannte Fehler:
 
 ## Aufbau
 
-`install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Befehle der Scintilla-Apps. `assets/` und `tools/` enthalten Logo, Icons, Mauszeiger und die fastfetch-Vorlage für den Bereich `theme`.
+`install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Befehle der Scintilla-Apps. `assets/` und `tools/` enthalten Logo, Icons, Mauszeiger, die fastfetch-Vorlage und das Umfärbe-Werkzeug für Hintergrundvideos für den Bereich `theme`.
 
-Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Entfernen markierter Blöcke, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6` und `fc-list`) den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`), `scintilla-power` (mit Attrappen für `powerprofilesctl`, `efibootmgr`, `systemctl` und `systemd-run` und einem eigenen Ordner für `/sys`, `/proc` und `/run`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`) und Scintilla Orbit im Bereich `apps` (alte App-Einträge entfernen, Klonen und Aktualisieren mit einer Attrappe für `git`).
+Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Entfernen markierter Blöcke, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` samt globalen Dateien für den Anmeldebildschirm (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6`, `ffmpeg` und `fc-list`), `scintilla-proton` und dessen Schritt im Bereich `gaming` (mit Attrappen für `curl`, `sha512sum`, `tar` und `pgrep`, ohne Netz), den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`), `scintilla-power` (mit Attrappen für `powerprofilesctl`, `efibootmgr`, `systemctl` und `systemd-run` und einem eigenen Ordner für `/sys`, `/proc` und `/run`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`) und Scintilla Orbit im Bereich `apps` (alte App-Einträge entfernen, Klonen und Aktualisieren mit einer Attrappe für `git`).
