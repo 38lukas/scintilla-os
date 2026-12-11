@@ -28,13 +28,14 @@ declare -rA DISPLAY_NAMES=(
   [nvidia-utils]="Nvidia libraries" [lib32-nvidia-utils]="Nvidia libraries (32-bit)" [nvidia-settings]="Nvidia settings"
   [nvidia-prime]="prime-run (Nvidia offload)" [scx-scheds]="sched_ext schedulers" [reflector]="Reflector (mirror list)"
   [os-prober]="os-prober (finds Windows)" [bluez]=Bluetooth [bluez-utils]="Bluetooth tools"
-  [power-profiles-daemon]="Power profiles" [noto-fonts]="Noto fonts" [noto-fonts-emoji]="Noto emoji font"
+  [power-profiles-daemon]="Power profiles" [python-gobject]="PyGObject (for powerprofilesctl)" [noto-fonts]="Noto fonts" [noto-fonts-emoji]="Noto emoji font"
   [noto-fonts-cjk]="Noto CJK fonts" [steam]=Steam [discord]=Discord [spotify-launcher]=Spotify
   [visual-studio-code-bin]="Visual Studio Code" [gamemode]=GameMode [lib32-gamemode]="GameMode (32-bit)"
   [mangohud]=MangoHud [lib32-mangohud]="MangoHud (32-bit)" [heroic-games-launcher-bin]="Heroic Games Launcher"
   [pacman-contrib]="pacman tools (checkupdates, paccache)" [pyside6]="PySide6 (Qt for Python)" [python-psutil]="psutil (system stats)"
   [snapper]=Snapper [snap-pac]="snap-pac (snapshots around pacman)" [grub-btrfs]="grub-btrfs (snapshots in the GRUB menu)"
   [inotify-tools]="inotify-tools (for grub-btrfsd)"
+  [ufw]="ufw (firewall)" [efibootmgr]="efibootmgr (boot entries)" [zram-generator]="zram-generator (swap in compressed RAM)"
   [ttf-nunito]="Nunito font" [ttf-jetbrains-mono]="JetBrains Mono font" [fastfetch]=fastfetch
 )
 

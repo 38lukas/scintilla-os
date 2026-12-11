@@ -40,6 +40,7 @@ readonly GRUB_CFG=$SYSROOT/boot/grub/grub.cfg
 readonly GRUB_DEFAULTS=$SYSROOT/etc/default/grub
 readonly ETC_DIR=$SYSROOT/etc
 readonly MIRRORLIST=$SYSROOT/etc/pacman.d/mirrorlist
+readonly UFW_CONF=$SYSROOT/etc/ufw/ufw.conf
 readonly PACMAN_LOG=$SYSROOT/var/log/pacman.log
 readonly OS_RELEASE=$SYSROOT/etc/os-release
 
@@ -335,7 +336,7 @@ check_swap() {
   fi
 }
 
-# ── Schritt 5: Scheduler und Dienste ─────────────────────────────────────────
+# ── Schritt 5: Scheduler, Dienste und Firewall ───────────────────────────────
 
 # Prüft, ob ein sched_ext-Scheduler (scx_lavd) aktiv ist.
 check_scheduler() {
@@ -365,6 +366,16 @@ check_services() {
   if ! have systemctl; then report SKIP Services "systemctl not found"; return; fi
   failed_units Services
   failed_units "User units" --user
+}
+
+# Prüft, ob die Firewall ufw eingeschaltet ist und beim Start geladen wird.
+check_firewall() {
+  if ! have ufw; then report SKIP Firewall "not set up (ufw is not installed): bash install.sh system"; return; fi
+  if grep -qx 'ENABLED=yes' "$UFW_CONF" 2>/dev/null && systemctl is-enabled --quiet ufw.service 2>/dev/null; then
+    report OK Firewall "ufw enabled"
+  else
+    report WARN Firewall "ufw is not enabled: bash install.sh system"
+  fi
 }
 
 # ── Schritt 6: Schnappschüsse ────────────────────────────────────────────────
@@ -588,6 +599,7 @@ check_btrfs
 check_swap
 check_scheduler
 check_services
+check_firewall
 check_snapshots
 # In der App zeigt scintilla-updates die Updates ausführlich.
 $app || check_updates

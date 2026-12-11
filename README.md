@@ -21,16 +21,35 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 
 ## Bereiche
 
-- `base`: aktualisiert das System, installiert Grundpakete (`curl`, `git`, `base-devel`, `konsole`, Dateimanager `dolphin`) und den AUR-Helfer `paru`.
-- `system`: Kernel und Treiber für den Laptop: `linux-zen`, Microcode und Firmware, Intel- und Nvidia-Grafik (`nvidia-open-dkms`), Scheduler `scx_lavd`, multilib, schnelle Spiegelserver, Windows im GRUB-Menü, Bluetooth, Energieprofile, Schriften und natürliches Scrollen auf dem Touchpad. Danach neu starten.
+- `base`: aktualisiert das System, installiert Grundpakete (`curl`, `git`, `base-devel`, `konsole`, Dateimanager `dolphin`) und den AUR-Helfer `paru` (ohne das Debug-Paket `paru-bin-debug`).
+- `system`: Kernel und Treiber für den Laptop: `linux-zen`, Microcode und Firmware, Intel- und Nvidia-Grafik (`nvidia-open-dkms`), Scheduler `scx_lavd`, multilib, schnelle Spiegelserver (`reflector`, die Liste wird beim ersten Lauf gleich neu erzeugt), Windows im GRUB-Menü, `efibootmgr`, Bluetooth, Energieprofile, Firewall (siehe unten), Schriften, zram (halber Arbeitsspeicher, zstd; `vm.swappiness=180` und `vm.page-cluster=0` in `/etc/sysctl.d/99-scintilla-zram.conf`), btrfs mit Kompression und `noatime` (die alte `/etc/fstab` bleibt als `/etc/fstab.scintilla.bak`) und natürliches Scrollen auf dem Touchpad. Danach neu starten.
 - `snapshots`: Schnappschüsse von `/` mit Snapper, vor jedem Paket-Update und im GRUB-Menü startbar (siehe unten). Braucht btrfs mit dem Subvolume `@` als `/`, sonst überspringt sich der Bereich.
-- `debloat`: entfernt Überflüssiges (derzeit `discover`). Zurückholen: `sudo pacman -S <paket>`.
+- `debloat`: entfernt Überflüssiges (siehe unten). Zurückholen: `sudo pacman -S <paket>`.
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.
 - `apps`: Google Chrome und VS Code (AUR), Discord, Spotify (`spotify-launcher`, lädt Spotify beim ersten Start von Spotifys Servern) sowie Crunchyroll und Netflix als Web-Apps im App-Menü. Dazu die App „Scintilla Orbit“ und die Scintilla-Befehle (siehe unten) sowie `pacman-contrib` für deren Werkzeuge `checkupdates` und `paccache`.
 - `gaming`: Steam, Heroic Games Launcher (AUR), GameMode und MangoHud. Nimmt den Benutzer in die Gruppe `gamemode` auf und startet Steam und Heroic mit `prime-run` auf der Nvidia-Karte (eigene Starter in `~/.local/share/applications`). Dazu der Befehl `scintilla-proton` und, falls noch keine Version da ist, die neueste Proton-GE (siehe unten). Braucht multilib aus `system`.
 - `theme`: der Scintilla-Look, warmes Fast-Schwarz mit Terrakotta-Orange (siehe unten). Danach ab- und wieder anmelden.
 
 Wie man etwas wieder entfernt, steht jeweils oben in der Datei des Bereichs in `steps/`.
+
+### Firewall
+
+`system` installiert `ufw`, sperrt eingehende Verbindungen, lässt ausgehende frei und schaltet die Firewall ein (`ufw.service`). Surfen, Steam-Downloads, Discord und Updates gehen nur nach außen und laufen weiter. Was von außen erreichbar sein soll, gibt man selbst frei, im Terminal oder in den Systemeinstellungen unter „Firewall“ (`plasma-firewall`):
+
+- Steam Remote Play und Spiele-Übertragung im Heimnetz: `sudo ufw allow 27036` und `sudo ufw allow 27031:27036/udp`, für die Übertragung zusätzlich `sudo ufw allow 27040/tcp`.
+- KDE Connect (falls installiert): `sudo ufw allow 1714:1764/tcp` und `sudo ufw allow 1714:1764/udp`.
+- Anzeigen: `sudo ufw status verbose`. Ausschalten: `sudo ufw disable`.
+
+### Debloat
+
+`debloat` arbeitet in vier Schritten; die Listen stehen oben in `steps/03-debloat.sh`:
+
+1. Was bleiben soll, wird als ausdrücklich installiert markiert (`pacman -D --asexplicit`): alle Bestandteile von `plasma-meta` außer dem Bloat, dazu `openssh`, `python-psutil` und `noto-fonts-emoji`.
+2. `plasma-meta` wird entfernt, nur das Meta-Paket selbst. Es hält sonst alle Plasma-Pakete fest, auch die überflüssigen.
+3. Entfernt wird mit `pacman -Rns`, nur was installiert ist und an dem kein anderes Paket hängt: `discover`, `oxygen`, `oxygen-sounds`, `plasma-welcome`, `flatpak-kcm`, `print-manager`, `krdp`, `plasma-vault`, `kup`, `plasma-thunderbolt`, `plasma-browser-integration`, die Treiberreste `xf86-video-amdgpu`, `xf86-video-ati`, `xf86-video-nouveau`, `vulkan-radeon`, `vulkan-nouveau`, `libva-intel-driver`, dazu `network-manager-applet`, `paru-bin-debug` und `extra-cmake-modules`. Nicht mehr gebrauchte Abhängigkeiten gehen mit; die vollständige Liste steht vor dem Entfernen in der Ausgabe.
+4. Verwaiste Pakete werden nur gemeldet, nicht gelöscht.
+
+Zurückholen: `sudo pacman -S <paket>`, das Meta-Paket mit allem: `sudo pacman -S plasma-meta`.
 
 ## Scintilla Orbit und Scintilla Doctor: Zentrale, Gesundheitscheck und Updates
 
@@ -42,7 +61,7 @@ Der Bereich `apps` installiert die Befehle `scintilla-doctor`, `scintilla-update
 - **Secure Boot**: an und Nvidia-Modul nicht geladen heißt, das unsignierte DKMS-Modul wird blockiert.
 - **Kernel**: läuft der Zen-Kernel. **Reboot**: Neustart nötig, wenn der laufende Kernel oder der geladene Nvidia-Treiber nicht mehr der installierte ist. **Bootloader**: GRUB vorhanden, `grub.cfg` nicht älter als `/etc/default/grub`.
 - **Storage**: freier Platz auf `/` und `/home`. **Btrfs**: Gerätefehler (`btrfs device stats`) und fehlende `compress`-Option. **Swap**: zram oder Swap aktiv.
-- **Scheduler**: sched_ext-Scheduler (`scx_lavd`) aktiv. **Services**, **User units**: fehlgeschlagene Units des Systems und des Benutzers.
+- **Scheduler**: sched_ext-Scheduler (`scx_lavd`) aktiv. **Services**, **User units**: fehlgeschlagene Units des Systems und des Benutzers. **Firewall**: `ufw` eingeschaltet (ohne `ufw` „not set up“).
 - **Snapshots**: Anzahl und Alter aus `snapper list` (WARN, wenn der neueste älter als 7 Tage ist, `grub-btrfsd` nicht läuft oder der initramfs-Hook `grub-btrfs-overlayfs` fehlt); ohne Snapper „not set up“.
 - **Updates**: offene Updates aus `checkupdates` (fragt die Server ohne sudo; ohne `pacman-contrib` oder Netz der Stand des letzten `pacman -Sy`) und `paru -Qua` (AUR). **Mirrors**: Mirrorliste älter als 14 Tage. **Pacnew**: `.pacnew`- und `.pacsave`-Dateien in `/etc`. **WiFi**: `wireless-regdb` installiert.
 - **Journal**: Fehlerzeilen seit dem Start (WARN ab 20); die harmlosen „ACPI BIOS Error“-Zeilen der Gigabyte-Firmware zählen nicht mit.
@@ -115,4 +134,4 @@ Bekannte Fehler:
 
 `install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Scintilla-Befehle, `orbit/` die App Scintilla Orbit (PySide6 und QML). `assets/` und `tools/` enthalten Logo, Icons, Mauszeiger, die fastfetch-Vorlage und die Werkzeuge, mit denen Icons und Mauszeiger erzeugt wurden.
 
-Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Lesen und Entfernen markierter Blöcke, die Claude-Notizen und den Abmelde-Hinweis des Bereichs `claude`, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` samt globalen Dateien für den Anmeldebildschirm (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6` und `fc-list`), `scintilla-proton` und dessen Schritt im Bereich `gaming` (mit Attrappen für `curl`, `sha512sum`, `tar` und `pgrep`, ohne Netz), den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`), `scintilla-power` (mit Attrappen für `powerprofilesctl`, `efibootmgr`, `systemctl` und `systemd-run` und einem eigenen Ordner für `/sys`, `/proc` und `/run`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`) und Scintilla Orbit im Bereich `apps` (alte App-Einträge entfernen, `orbit/install.sh` ausführen). Orbit selbst: `cd orbit && python3 -m unittest discover tests`.
+Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Lesen und Entfernen markierter Blöcke, die Claude-Notizen und den Abmelde-Hinweis des Bereichs `claude`, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`, fstab, Firewall, zram und Spiegelserver mit Attrappen für `ufw`, `systemctl` und `findmnt`), den Bereich `debloat` (mit einer `pacman`-Attrappe), die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` samt globalen Dateien für den Anmeldebildschirm (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6` und `fc-list`), `scintilla-proton` und dessen Schritt im Bereich `gaming` (mit Attrappen für `curl`, `sha512sum`, `tar` und `pgrep`, ohne Netz), den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`), `scintilla-power` (mit Attrappen für `powerprofilesctl`, `efibootmgr`, `systemctl` und `systemd-run` und einem eigenen Ordner für `/sys`, `/proc` und `/run`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`) und Scintilla Orbit im Bereich `apps` (alte App-Einträge entfernen, `orbit/install.sh` ausführen). Orbit selbst: `cd orbit && python3 -m unittest discover tests`.

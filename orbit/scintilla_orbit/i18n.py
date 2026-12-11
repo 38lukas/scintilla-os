@@ -432,6 +432,10 @@ OUTPUT_DE = {
     # Dienste und Schnappschüsse
     "no failed units": "keine fehlgeschlagenen Dienste",
     "failed: %1": "fehlgeschlagen: %1",
+    "not set up (ufw is not installed): bash install.sh system":
+        "nicht eingerichtet (ufw ist nicht installiert): bash install.sh system",
+    "ufw enabled": "ufw eingeschaltet",
+    "ufw is not enabled: bash install.sh system": "ufw ist nicht eingeschaltet: bash install.sh system",
     "not set up (snapper is not installed)": "nicht eingerichtet (snapper ist nicht installiert)",
     "not readable (no snapper config, or your user is not in ALLOW_GROUPS): bash install.sh snapshots":
         "nicht lesbar (keine snapper-Konfiguration, oder dein Benutzer steht nicht in ALLOW_GROUPS): "

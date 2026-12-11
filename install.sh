@@ -57,8 +57,11 @@ run_area() {
       setup_mirrors
       setup_os_prober
       install_desktop_services
+      setup_firewall
       install_fonts
+      setup_zram
       enable_btrfs_compression
+      enable_btrfs_noatime
       setup_touchpad
       # Läuft auch "snapshots", erzeugt erst dieser Bereich grub.cfg neu, damit es nur einmal passiert.
       selected snapshots || update_grub
@@ -68,7 +71,12 @@ run_area() {
       install_snapshot_command
       update_grub
       ;;
-    debloat) remove_bloat ;;
+    debloat)
+      keep_packages
+      remove_plasma_meta
+      remove_bloat
+      report_orphans
+      ;;
     claude)
       install_claude_desktop
       install_claude_code

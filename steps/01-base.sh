@@ -31,7 +31,7 @@ install_base_packages() {
 
 # ── Schritt 2.1: AUR-Helfer paru installieren ────────────────────────────────
 
-# Baut und installiert paru aus dem AUR.
+# Baut und installiert paru aus dem AUR, ohne Debug-Paket.
 install_paru() {
   if command -v paru >/dev/null; then
     installed paru
@@ -43,6 +43,8 @@ install_paru() {
     trap 'rm -rf "$dir"' EXIT
     git clone --depth 1 "$PARU_REPO" "$dir/paru-bin"
     cd "$dir/paru-bin"
-    makepkg -si --noconfirm
+    # Eigene Konfiguration nur für diesen Bau, /etc/makepkg.conf bleibt, wie sie ist: ohne Debug-Paket (paru-bin-debug).
+    printf '%s\n' '. /etc/makepkg.conf' 'for conf in /etc/makepkg.conf.d/*.conf; do . "$conf"; done' "OPTIONS+=('!debug')" >"$dir/makepkg.conf"
+    makepkg --config "$dir/makepkg.conf" -si --noconfirm
   )
 }
