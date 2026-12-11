@@ -1,0 +1,2 @@
+{"type": "system", "subtype": "init", "session_id": "d41f-maxturns"}
+{"type": "result", "subtype": "error_max_turns", "is_error": true, "num_turns": 20, "session_id": "d41f-maxturns"}

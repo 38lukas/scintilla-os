@@ -1,0 +1,3 @@
+installed=
+latest=GE-Proton10-26
+steam_running=no

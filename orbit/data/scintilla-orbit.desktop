@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Scintilla Orbit
+GenericName=System Dashboard
+Comment=Dashboard for Scintilla OS: system, health, updates and snapshots
+Exec=scintilla-orbit
+TryExec=scintilla-orbit
+Icon=scintilla-orbit
+Terminal=false
+Categories=System;Monitor;
+Keywords=scintilla;dashboard;update;snapshot;install;
+StartupWMClass=scintilla-orbit

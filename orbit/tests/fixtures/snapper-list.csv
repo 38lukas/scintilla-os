@@ -1,0 +1,6 @@
+number,type,date,description,userdata
+0,single,,current,
+1,single,2026-12-10 23:22:17,Scintilla baseline,
+2,pre,2026-12-10 23:29:17,pacman --upgrade --noconfirm -- /tmp/paru/claude-desktop,
+3,post,2026-12-10 23:29:18,claude-desktop,
+4,single,2026-12-11 09:15:02,"Before driver update, manual",important=yes

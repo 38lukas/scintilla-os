@@ -1,0 +1,27 @@
+── Scintilla Doctor ─────────────────────── Arch Linux · Kernel 7.3.8-zen1-1-zen
+[OK]    Nvidia       module loaded, driver 620.85.02, prime-run available
+[OK]    Nvidia DKMS  module built for all 2 installed kernels
+[NOTE]  Display      internal display on the Nvidia GPU: it stays awake, shorter battery life (BIOS MUX setting)
+[OK]    Secure Boot  disabled
+[OK]    Kernel       Zen kernel 7.3.8-zen1-1-zen
+[OK]    Reboot       not needed, running kernel is the installed one
+[OK]    Bootloader   GRUB, grub.cfg is up to date
+[OK]    Storage      /: 323 GB free (92%)
+[OK]    Storage      /home: 323 GB free (92%)
+[OK]    Btrfs        no device errors, compress=zstd:1
+[OK]    Swap         zram0 4 GB
+[OK]    Scheduler    sched_ext: lavd_1.1.5_x86_64_unknown_linux_gnu
+[OK]    Services     no failed units
+[OK]    User units   no failed units
+[OK]    Snapshots    3, newest 0 days old
+[OK]    Updates      pacman: 0 pending (checked now), AUR: 0 pending
+[OK]    Mirrors      mirrorlist is 0 days old
+[OK]    Pacnew       no .pacnew or .pacsave files in /etc
+[OK]    WiFi         wireless-regdb installed
+[OK]    Journal      7 error lines since boot, 77 harmless ACPI firmware lines ignored
+
+── Clean ───────────────────────────────────────────────────────────────────────
+[OK]    Clean        nothing to clean up
+
+── Result ──────────────────────────────────────────────────────────────────────
+0 warnings · 0 failures

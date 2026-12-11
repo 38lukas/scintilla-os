@@ -1,0 +1,2 @@
+{"type": "system", "subtype": "init", "session_id": "9b0e3c11-limit", "tools": [], "permissionMode": "dontAsk"}
+{"type": "result", "subtype": "success", "is_error": true, "num_turns": 1, "result": "Claude usage limit reached. Your limit will reset at 5pm.", "session_id": "9b0e3c11-limit"}

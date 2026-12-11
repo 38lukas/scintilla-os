@@ -1,0 +1,18 @@
+── Scintilla Doctor ─────────────────────── Arch Linux · Kernel 7.3.9-zen1-1-zen
+[WARN]  Nvidia       module not loaded, driver 620.85.02
+[FAIL]  Nvidia DKMS  module not built for 7.3.9-zen1-1-zen: sudo dkms autoinstall
+[SKIP]  Secure Boot  no UEFI variable found
+[WARN]  Reboot       required: the running kernel 7.3.8-zen1-1-zen was updated or removed
+[OK]    Storage      /: 120 GB free (40%)
+[NOTE]  Display      internal display on the Nvidia GPU: it stays awake, shorter battery life (BIOS MUX setting)
+[WARN]  Updates      pacman: 12 pending (last sync 3h ago), AUR: 2 pending; install with: scintilla-doctor --app
+[OK]    User units   no failed units
+
+── Clean ───────────────────────────────────────────────────── 2.1GB reclaimable
+[pacman cache] 1.6GB    old package files (keeps the newest 2 versions)
+[orphans]      480MB    3 packages no longer needed: foo bar baz
+Clean up with: scintilla-doctor --app
+
+── Result ──────────────────────────────────────────────────────────────────────
+3 warnings · 1 failure
+Ask Claude for help: scintilla-doctor --claude

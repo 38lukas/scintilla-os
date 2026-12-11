@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Scintilla Orbit: startet das Dashboard, aus dem Repo oder aus ~/.local/share/scintilla-orbit.
+# Aufruf: scintilla-orbit [--page overview|install|health|snapshots|gaming|settings] [--lang en|de] [--screenshot <pfad>]
+set -euo pipefail
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+readonly INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/scintilla-orbit"
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+# Liegt das Skript im Repo (bin/ neben scintilla_orbit/), läuft die Fassung aus dem Repo.
+script_dir=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+if [[ -d "$script_dir/../scintilla_orbit" ]]; then
+  app_dir=$(cd "$script_dir/.." && pwd)
+else
+  app_dir=$INSTALL_DIR
+fi
+
+if [[ ! -d "$app_dir/scintilla_orbit" ]]; then
+  echo "Scintilla Orbit not found in $app_dir. Run install.sh from the repository." >&2
+  exit 1
+fi
+
+export PYTHONPATH="$app_dir${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m scintilla_orbit "$@"
