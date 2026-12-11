@@ -1,10 +1,13 @@
 """Übersetzungen der Oberfläche, ohne Qt (damit testbar).
 
 Schlüssel ist der englische Text; fehlt ein Eintrag, bleibt er Englisch. %1, %2 sind Platzhalter.
-Die Ausgabe der Scintilla-Skripte wird nicht übersetzt.
+DE sind Orbits eigene Texte. OUTPUT_DE sind bekannte Zeilen der Scintilla-Skripte, die Orbit als eigene
+Oberfläche zeigt (Prüfzeilen des Doctors, Fragen als Karte); die Konsole selbst bleibt Englisch.
 """
 
 import os
+import re
+from functools import lru_cache
 
 LANGUAGES = ("en", "de")
 
@@ -31,11 +34,18 @@ DE = {
         "Der Ablauf wird gestoppt, wie beim Schließen seines Terminals. Ein halb fertiger Schritt muss vielleicht noch einmal laufen.",
     "Quit": "Beenden",
     "%1 is still running.": "%1 läuft noch.",
+    "%1 finished.": "%1 ist fertig.",
+    "%1 finished, failures remain.": "%1 ist fertig, es bleiben Fehler.",
+    "%1 failed (exit %2).": "%1 ist fehlgeschlagen (Exit %2).",
+    "%1 failed (signal %2).": "%1 ist fehlgeschlagen (Signal %2).",
+    "%1 was cancelled.": "%1 wurde abgebrochen.",
+    "+%1 more": "+%1 weitere",
     "%1 not found. Install the Apps area of Scintilla OS.": "%1 nicht gefunden. Installiere den Bereich Apps von Scintilla OS.",
     "scintilla-doctor not found. Install the Apps area of Scintilla OS.":
         "scintilla-doctor nicht gefunden. Installiere den Bereich Apps von Scintilla OS.",
     "Could not start %1: %2": "%1 ließ sich nicht starten: %2",
     "Could not save the settings.": "Die Einstellungen ließen sich nicht speichern.",
+    "Demo run": "Demo-Ablauf",
 
     # Zeit
     "%1d %2h": "%1 T %2 Std",
@@ -47,6 +57,8 @@ DE = {
     "%1 h ago": "vor %1 Std.",
     "%1 d ago": "vor %1 Tg.",
     "dddd, d MMMM": "dddd, d. MMMM",
+    "d MMM yyyy, HH:mm": "dd.MM.yyyy, HH:mm",
+    "%1%": "%1 %",
 
     # Übersicht
     "Good night": "Gute Nacht",
@@ -87,7 +99,6 @@ DE = {
     "Not set up": "Nicht eingerichtet",
     "Run: bash install.sh apps": "Starte: bash install.sh apps",
     "Until the next reboot": "Bis zum nächsten Neustart",
-    "Switch on the Gaming page": "Umschalten auf der Seite Gaming",
     "Reboot with Windows": "Mit Windows neu starten",
     "Starts Windows once. The start after that is Linux again.": "Startet einmalig Windows. Der Start danach ist wieder Linux.",
     "The helper scintilla-power is missing. Run: bash install.sh apps":
@@ -102,6 +113,7 @@ DE = {
     "pkexec not found (package polkit).": "pkexec nicht gefunden (Paket polkit).",
     "Not allowed. Run once: bash install.sh apps": "Nicht erlaubt. Starte einmal: bash install.sh apps",
     "scintilla-power failed.": "scintilla-power ist fehlgeschlagen.",
+    "scintilla-power reports: %1": "scintilla-power meldet: %1",
 
     # Installieren
     "Pick the areas to set up. Every area is safe to run again; finished steps are skipped.":
@@ -173,6 +185,9 @@ DE = {
     "Manual snapshot": "Schnappschuss von Hand",
     "Automatic snapshot": "Automatischer Schnappschuss",
     "%1 · important": "%1 · wichtig",
+    "manual": "manuell",
+    "before": "vorher",
+    "after": "nachher",
     "Restore": "Zurückspielen",
     "Restore snapshot #%1?": "Schnappschuss #%1 zurückspielen?",
     "Restore snapshot #%1": "Schnappschuss #%1 zurückspielen",
@@ -216,6 +231,8 @@ DE = {
     "All": "Alles",
     "Ask Claude": "Claude fragen",
     "Default": "Standard",
+    "Default (%1)": "Standard (%1)",
+    "All incl. Scintilla": "Alles inkl. Scintilla",
     "Enter a value (empty for none)": "Wert eingeben (leer für keinen)",
 
     # Gaming
@@ -240,6 +257,8 @@ DE = {
     "Nvidia power saving": "Nvidia-Stromsparen",
     "off, GPU stays awake": "aus, Karte bleibt wach",
     "automatic": "automatisch",
+    "Mostly performance": "Eher Leistung",
+    "Mostly power saving": "Eher sparsam",
     "Up to date": "Aktuell",
     "Update available": "Update verfügbar",
     "Not installed": "Nicht installiert",
@@ -287,6 +306,7 @@ DE = {
     "Show what is sent": "Zeigen, was gesendet wird",
     "Hide": "Ausblenden",
     "No data collected yet.": "Noch keine Daten gesammelt.",
+    "Sent to Claude exactly like this, in English.": "Geht genau so an Claude, auf Englisch.",
     "Ask something, e.g. why the journal fills up": "Frag etwas, z. B. warum das Journal volläuft",
     "Run this command?": "Diesen Befehl ausführen?",
     "It runs in the console here. If it needs sudo, Orbit asks for your password there.":
@@ -327,9 +347,163 @@ DE = {
     # Einstellungen
     "Saved in ~/.config/scintilla-orbit/settings.json.": "Gespeichert in ~/.config/scintilla-orbit/settings.json.",
     "Language": "Sprache",
-    "Applies right away. The output of the Scintilla scripts stays English.":
-        "Gilt sofort. Die Ausgabe der Scintilla-Skripte bleibt Englisch.",
+    "Applies right away. The console output of the Scintilla scripts stays English.":
+        "Gilt sofort. Die Konsolenausgabe der Scintilla-Skripte bleibt Englisch.",
 }
+
+
+# Bekannte Zeilen der Scintilla-Skripte. Teile hinter ", " und Werte in %1 werden einzeln nachgeschlagen,
+# deshalb stehen hier auch Bausteine wie "driver %1". Unbekanntes bleibt Englisch.
+OUTPUT_DE = {
+    # Namen der Prüfungen (Snapshots, Scheduler und Updates stehen schon in DE)
+    "Display": "Bildschirm",
+    "Reboot": "Neustart",
+    "Storage": "Speicher",
+    "Services": "Dienste",
+    "User units": "Benutzerdienste",
+    "Mirrors": "Spiegelserver",
+    "WiFi": "WLAN",
+    "Clean": "Aufräumen",
+
+    # Bausteine
+    "available": "vorhanden",
+    "missing": "fehlt",
+    "unknown": "unbekannt",
+    "enabled": "eingeschaltet",
+    "disabled": "ausgeschaltet",
+    "%1 not found": "%1 nicht gefunden",
+
+    # Nvidia, Bildschirm, Secure Boot
+    "module loaded": "Modul geladen",
+    "module not loaded": "Modul nicht geladen",
+    "driver %1": "Treiber %1",
+    "prime-run %1": "prime-run %1",
+    "no Nvidia driver installed": "kein Nvidia-Treiber installiert",
+    "no nvidia module registered": "kein nvidia-Modul registriert",
+    "module not built for %1: sudo dkms autoinstall": "Modul für %1 nicht gebaut: sudo dkms autoinstall",
+    "module built for all %1 installed kernels": "Modul für alle %1 installierten Kernel gebaut",
+    "internal display on the Nvidia GPU: it stays awake, shorter battery life (BIOS MUX setting)":
+        "interner Bildschirm hängt an der Nvidia-Karte: Sie bleibt wach, kürzere Akkulaufzeit (MUX-Einstellung im BIOS)",
+    "internal display on the Intel GPU, Nvidia only on demand":
+        "interner Bildschirm hängt an der Intel-Grafik, Nvidia nur bei Bedarf",
+    "GPU of the internal display unknown": "Grafikkarte des internen Bildschirms unbekannt",
+    "no internal display (eDP) found": "kein interner Bildschirm (eDP) gefunden",
+    "no UEFI variable found": "keine UEFI-Variable gefunden",
+    "enabled and nvidia module not loaded: the DKMS-built module is unsigned, disable Secure Boot in the BIOS":
+        "eingeschaltet und nvidia-Modul nicht geladen: Das mit DKMS gebaute Modul ist nicht signiert, "
+        "schalte Secure Boot im BIOS aus",
+    "state not readable": "Zustand nicht lesbar",
+
+    # Kernel, Neustart, Bootloader
+    "Zen kernel %1": "Zen-Kernel %1",
+    "running %1, not the Zen kernel: pick linux-zen in the GRUB menu":
+        "es läuft %1, nicht der Zen-Kernel: Wähle linux-zen im GRUB-Menü",
+    "running %1, Zen kernel not installed: bash install.sh system":
+        "es läuft %1, der Zen-Kernel ist nicht installiert: bash install.sh system",
+    "required: the running kernel %1 was updated or removed":
+        "nötig: Der laufende Kernel %1 wurde aktualisiert oder entfernt",
+    "required: Nvidia driver %1 is loaded, %2 is installed": "nötig: Nvidia-Treiber %1 ist geladen, installiert ist %2",
+    "not needed, running kernel is the installed one": "nicht nötig, der laufende Kernel ist der installierte",
+    "GRUB not found (Scintilla OS expects GRUB)": "GRUB nicht gefunden (Scintilla OS erwartet GRUB)",
+    "GRUB, %1 missing or not readable": "GRUB, %1 fehlt oder ist nicht lesbar",
+    "grub.cfg is older than /etc/default/grub: sudo grub-mkconfig -o /boot/grub/grub.cfg":
+        "grub.cfg ist älter als /etc/default/grub: sudo grub-mkconfig -o /boot/grub/grub.cfg",
+    "GRUB, grub.cfg is up to date": "GRUB, grub.cfg ist aktuell",
+
+    # Speicher, Btrfs, Swap, Scheduler
+    "%1: df failed": "%1: df ist fehlgeschlagen",
+    "%1: size unknown": "%1: Größe unbekannt",
+    "%1: %2 GB free (%3%)": "%1: %2 GB frei (%3 %)",
+    "see Clean": "siehe Aufräumen",
+    "/ is %1, not btrfs": "/ ist %1, nicht btrfs",
+    "%1 device errors on / (btrfs device stats /): back up your data and check the SSD":
+        "%1 Gerätefehler auf / (btrfs device stats /): Sichere deine Daten und prüfe die SSD",
+    "compression is set in /etc/fstab, active after a reboot": "Kompression steht in /etc/fstab, aktiv nach einem Neustart",
+    "no compress option on /: bash install.sh system, then reboot":
+        "keine compress-Option auf /: bash install.sh system, danach neu starten",
+    "device stats not readable": "Gerätestatistik nicht lesbar",
+    "no device errors": "keine Gerätefehler",
+    "no swap or zram active": "weder Swap noch zram aktiv",
+    "%1 (no zram)": "%1 (kein zram)",
+    "kernel without sched_ext": "Kernel ohne sched_ext",
+    "no sched_ext scheduler active: systemctl status scx.service (bash install.sh system)":
+        "kein sched_ext-Scheduler aktiv: systemctl status scx.service (bash install.sh system)",
+
+    # Dienste und Schnappschüsse
+    "no failed units": "keine fehlgeschlagenen Dienste",
+    "failed: %1": "fehlgeschlagen: %1",
+    "not set up (snapper is not installed)": "nicht eingerichtet (snapper ist nicht installiert)",
+    "not readable (no snapper config, or your user is not in ALLOW_GROUPS): bash install.sh snapshots":
+        "nicht lesbar (keine snapper-Konfiguration, oder dein Benutzer steht nicht in ALLOW_GROUPS): "
+        "bash install.sh snapshots",
+    "no snapshots": "keine Schnappschüsse",
+    "newest %1 days old": "der neueste ist %1 Tage alt",
+    "%1: bash install.sh snapshots": "%1: bash install.sh snapshots",
+    "is snapper-timeline.timer enabled?": "ist snapper-timeline.timer eingeschaltet?",
+    "grub-btrfsd is not running (GRUB menu not updated)": "grub-btrfsd läuft nicht (GRUB-Menü wird nicht aktualisiert)",
+    "initramfs hook grub-btrfs-overlayfs is missing": "der initramfs-Hook grub-btrfs-overlayfs fehlt",
+    "Before Scintilla install": "Vor der Scintilla-Installation",
+
+    # Updates, Spiegelserver, Pakete, Journal
+    "pacman: %1 pending (%2)": "pacman: %1 offen (%2)",
+    "AUR: %1 pending": "AUR: %1 offen",
+    "%1; install with: scintilla-doctor --app": "%1; installieren mit: scintilla-doctor --app",
+    "checked now": "gerade geprüft",
+    "last sync %1h ago": "letzter Abgleich vor %1 Std.",
+    "last sync unknown": "letzter Abgleich unbekannt",
+    "mirrorlist is %1 days old": "Mirrorlist ist %1 Tage alt",
+    "mirrorlist is %1 days old: is reflector.timer enabled? (bash install.sh system)":
+        "Mirrorlist ist %1 Tage alt: Ist reflector.timer eingeschaltet? (bash install.sh system)",
+    "no .pacnew or .pacsave files in /etc": "keine .pacnew- oder .pacsave-Dateien in /etc",
+    "%1 config file to merge (pacdiff): %2": "%1 Konfigurationsdatei zusammenzuführen (pacdiff): %2",
+    "%1 config files to merge (pacdiff): %2": "%1 Konfigurationsdateien zusammenzuführen (pacdiff): %2",
+    "wireless-regdb installed": "wireless-regdb installiert",
+    "wireless-regdb missing (WiFi region rules): bash install.sh system":
+        "wireless-regdb fehlt (WLAN-Regionsregeln): bash install.sh system",
+    "not readable (needs group wheel, adm or systemd-journal)":
+        "nicht lesbar (braucht die Gruppe wheel, adm oder systemd-journal)",
+    "%1 error lines since boot (journalctl -p err -b)": "%1 Fehlerzeilen seit dem Start (journalctl -p err -b)",
+    "%1 error lines since boot": "%1 Fehlerzeilen seit dem Start",
+    "%1 harmless ACPI firmware lines ignored": "%1 harmlose ACPI-Firmware-Zeilen ignoriert",
+
+    # Aufräumen
+    "nothing to clean up": "nichts aufzuräumen",
+    "%1 reclaimable": "%1 lassen sich freigeben",
+    "pacman cache": "Pacman-Cache",
+    "Orphans": "Verwaiste Pakete",
+    "User cache": "Benutzer-Cache",
+    "old package files (keeps the newest %1 versions)": "alte Paketdateien (die neuesten %1 Versionen bleiben)",
+    "%1 package nothing depends on: %2": "%1 Paket, von dem nichts abhängt: %2",
+    "%1 packages nothing depends on: %2": "%1 Pakete, von denen nichts abhängt: %2",
+    "logs older than %1 weeks (of %2 in total)": "Protokolle älter als %1 Wochen (von insgesamt %2)",
+
+    # Fragen der Skripte (als Karte in der Konsole-Ansicht)
+    "Restore snapshot %1 now?": "Schnappschuss %1 jetzt zurückspielen?",
+    "%1 new commit on GitHub. Pull before installing?": "%1 neuer Commit auf GitHub. Vor dem Installieren holen?",
+    "%1 new commits on GitHub. Pull before installing?": "%1 neue Commits auf GitHub. Vor dem Installieren holen?",
+    "Clean up now?": "Jetzt aufräumen?",
+    "Ask Claude about the problems?": "Claude zu den Problemen fragen?",
+    "Install updates now?": "Updates jetzt installieren?",
+    "Update Scintilla now (git pull + install.sh)?": "Scintilla jetzt aktualisieren (git pull + install.sh)?",
+    "Install demo packages?": "Demo-Pakete installieren?",
+    "Finish the demo?": "Demo beenden?",
+}
+
+_PLACEHOLDER = re.compile(r"%(\d)")
+# Größen von numfmt, z. B. 1.6GB.
+_SIZE = re.compile(r"(\d+)(?:\.(\d+))?([KMGT]?B)")
+
+
+# Macht aus einer Vorlage mit %1, %2 ein Muster für die ganze Zeile.
+def _pattern(template):
+    parts = _PLACEHOLDER.split(template)
+    regex = "".join(f"(?P<a{part}>.+?)" if index % 2 else re.escape(part) for index, part in enumerate(parts))
+    return re.compile(regex, re.S)
+
+
+# Vorlagen mit Platzhaltern, die genauesten (längsten) zuerst.
+_OUTPUT_PATTERNS = sorted(((_pattern(english), german) for english, german in OUTPUT_DE.items() if "%" in english),
+                          key=lambda item: -len(item[0].pattern))
 
 
 # Gibt die Sprache des Systems zurück: Deutsch bei deutscher Locale, sonst Englisch.
@@ -353,3 +527,25 @@ def translate(language, text, *args):
     for number, value in enumerate(args, start=1):
         result = result.replace(f"%{number}", str(value))
     return result
+
+
+# Übersetzt eine Zeile aus der Ausgabe der Scintilla-Skripte, soweit sie bekannt ist; sonst bleibt sie, wie sie ist.
+@lru_cache(maxsize=2048)
+def translate_output(language, text):
+    if language != "de" or not text:
+        return text
+    exact = OUTPUT_DE.get(text) or DE.get(text)
+    if exact:
+        return exact
+    for pattern, german in _OUTPUT_PATTERNS:
+        match = pattern.fullmatch(text)
+        if match:
+            values = {name[1:]: translate_output(language, value) for name, value in match.groupdict().items()}
+            return _PLACEHOLDER.sub(lambda found: values.get(found.group(1), found.group(0)), german)
+    size = _SIZE.fullmatch(text)
+    if size:
+        return size.group(1) + ("," + size.group(2) if size.group(2) else "") + " " + size.group(3)
+    parts = text.split(", ")
+    if len(parts) > 1:
+        return ", ".join(translate_output(language, part) for part in parts)
+    return text

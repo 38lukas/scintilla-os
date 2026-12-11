@@ -1,6 +1,6 @@
 # Scintilla OS, Schritt 3: Kernel, Treiber, Bootloader und Systemdienste (Bereich "system").
 
-[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh" >&2; exit 1; }
+[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh system" >&2; exit 1; }
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 

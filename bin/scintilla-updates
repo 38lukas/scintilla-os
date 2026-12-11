@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scintilla OS: zeigt, welche Updates anstehen (pacman, AUR, Firmware, Scintilla OS selbst). Ändert nichts am System.
 # Aufruf: scintilla-updates [--app]
-#   --app: aus "Scintilla Doctor": fragt, ob installiert werden soll. Exit-Code 10, wenn etwas installiert wurde.
+#   --app: von "scintilla-doctor --app" aufgerufen: fragt, ob installiert werden soll. Exit-Code 10, wenn etwas installiert wurde.
 set -euo pipefail
 
 # ── Einstellungen ────────────────────────────────────────────────────────────

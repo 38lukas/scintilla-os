@@ -7,8 +7,10 @@ Rectangle {
     property int current: 0
     property bool animating: true
     signal selected(int index)
-    // Klick auf den laufenden Ablauf: zu seiner Seite springen.
-    signal showRun(string flow)
+    // Seite, auf der der Ablauf in der Konsole-Ansicht zu sehen ist.
+    property int runPage: 1
+    // Klick auf den Ablauf: zu seiner Seite springen.
+    signal showRun
 
     readonly property var health: backend.health
     readonly property var updates: backend.updates
@@ -113,37 +115,54 @@ Rectangle {
 
         Item { Layout.fillHeight: true }
 
-        // Laufender Ablauf; pulsiert und springt beim Klick zu seiner Seite.
+        // Ablauf: pulsiert, solange er läuft, und bleibt danach mit der Farbe des Ergebnisses stehen, bis seine
+        // Seite geöffnet oder dort "Zurück" gedrückt wurde. Ein Klick springt zu seiner Seite.
         Rectangle {
             id: run
             readonly property var term: backend.terminal
-            readonly property bool waiting: (term.prompt.kind || "") !== ""
+            readonly property bool active: term.state === "running"
+            readonly property bool waiting: active && (term.prompt.kind || "") !== ""
+            // Ergebnis schon gesehen: Die Seite des Ablaufs war nach seinem Ende offen.
+            property bool seen: true
+            readonly property bool onPage: side.current === side.runPage
+            readonly property color tone: active ? (waiting ? Theme.yellow : Theme.accent)
+                                          : term.state === "failed" ? Theme.red
+                                          : term.state === "cancelled" ? Theme.fgMuted
+                                          : term.exitCode === 0 ? Theme.green : Theme.yellow
+            readonly property string status: {
+                if (active) return waiting ? Lang.tr("waiting for your answer") : Lang.tr("running")
+                if (term.state === "cancelled") return Lang.tr("Cancelled")
+                if (term.state === "failed") return term.exitCode < 0 ? Lang.tr("Failed (signal %1)", -term.exitCode) : Lang.tr("Failed (exit %1)", term.exitCode)
+                return term.exitCode === 0 ? Lang.tr("Done") : Lang.tr("Done · failures remain")
+            }
+            onActiveChanged: seen = !active && onPage
+            onOnPageChanged: if (onPage && !active) seen = true
             Layout.fillWidth: true
             Layout.leftMargin: 14
             Layout.rightMargin: 14
             Layout.preferredHeight: 56
             radius: 12
-            visible: backend.actionRunning !== ""
-            color: Theme.alpha(waiting ? Theme.yellow : Theme.accent, runMouse.containsMouse ? 0.16 : 0.1)
+            visible: active || (term.state !== "idle" && !seen)
+            color: Theme.alpha(tone, runMouse.containsMouse ? 0.16 : 0.1)
             border.width: 1
-            border.color: Theme.alpha(waiting ? Theme.yellow : Theme.accent, 0.3)
+            border.color: Theme.alpha(tone, 0.3)
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 12
                 spacing: 10
-                StatusDot { color: run.waiting ? Theme.yellow : Theme.accentBright; pulse: true; size: 8 }
+                StatusDot { color: run.active && !run.waiting ? Theme.accentBright : run.tone; pulse: run.active && side.animating; size: 8 }
                 Column {
                     Layout.fillWidth: true
                     OText {
                         width: parent.width
-                        text: backend.actionRunning
+                        text: run.term.title
                         font.pixelSize: 13
                         font.weight: Font.Bold
                     }
                     OText {
                         width: parent.width
-                        text: run.waiting ? Lang.tr("waiting for your answer") : Lang.tr("running")
-                        color: run.waiting ? Theme.yellow : Theme.fgMuted
+                        text: run.status
+                        color: run.active && !run.waiting ? Theme.fgMuted : run.tone
                         font.pixelSize: 11
                     }
                 }
@@ -153,7 +172,7 @@ Rectangle {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: side.showRun(run.term.flow)
+                onClicked: side.showRun()
             }
         }
 

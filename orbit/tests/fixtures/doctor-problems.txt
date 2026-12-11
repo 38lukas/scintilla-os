@@ -10,7 +10,8 @@
 
 ── Clean ───────────────────────────────────────────────────── 2.1GB reclaimable
 [pacman cache] 1.6GB    old package files (keeps the newest 2 versions)
-[orphans]      480MB    3 packages no longer needed: foo bar baz
+[Orphans]      480MB    3 packages nothing depends on: foo bar baz
+[Journal]               logs older than 2 weeks (of 1.2GB in total)
 Clean up with: scintilla-doctor --app
 
 ── Result ──────────────────────────────────────────────────────────────────────

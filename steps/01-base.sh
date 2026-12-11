@@ -1,6 +1,6 @@
 # Scintilla OS, Schritt 1 und 2: System prüfen, Basispakete und paru installieren (Bereich "base").
 
-[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh" >&2; exit 1; }
+[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh base" >&2; exit 1; }
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 

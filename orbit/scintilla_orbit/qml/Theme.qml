@@ -9,7 +9,7 @@ QtObject {
     readonly property color overlay: "#33302D"
     readonly property color fg: "#E6E1D8"
     readonly property color fgMuted: "#B5ADA3"
-    readonly property color fgDim: "#6B6560"
+    readonly property color fgDim: "#8C857D"
     readonly property color accent: "#E2794E"
     readonly property color accentBright: "#EC9A78"
     readonly property color accentDark: "#5A3626"
@@ -66,7 +66,7 @@ QtObject {
         let v = Number(value) || 0
         let i = 0
         while (v >= 1000 && i < units.length - 1) { v /= 1000; i++ }
-        return (v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)) + " " + units[i]
+        return (v >= 100 || i === 0 ? Math.round(v) : Number(v).toLocaleString(Lang.locale, "f", 1)) + " " + units[i]
     }
 
     // Dauer in Sekunden als "3d 4h" / "2h 10m" / "12m".

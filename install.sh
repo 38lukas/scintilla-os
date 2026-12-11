@@ -65,7 +65,7 @@ run_area() {
       ;;
     snapshots)
       setup_snapshots
-      install_snapshot_app
+      install_snapshot_command
       update_grub
       ;;
     debloat) remove_bloat ;;
@@ -118,9 +118,10 @@ main() {
     remove_login_theme_files
     section Result
     result_line
-    next_step "Log out and back in: fonts and app icons return to the Plasma defaults everywhere after that."
-    next_step "The desktop wallpaper stays. Change it via right-click on the desktop > Desktop and Wallpaper."
-    next_step "Login screen: System Settings > Login Screen > Reset to Default Settings."
+    if ((COUNT_APPLIED > 0)); then
+      next_step "Log out and back in: fonts and app icons return to the Plasma defaults everywhere after that."
+      next_step "Login screen: System Settings > Login Screen > Reset to Default Settings."
+    fi
     return
   fi
   if (($# == 0)); then
@@ -149,19 +150,21 @@ main() {
       next_step "Disable Secure Boot in the BIOS: the DKMS-built Nvidia module is unsigned and will not load with it."
     fi
   fi
-  if selected claude; then
+  if ((CLAUDE_RELOGIN_NEEDED)); then
     next_step "Log out and back in: this activates the shortcuts Meta+C (Claude) and Meta+Shift+C (Claude Code) and puts 'claude' on the PATH."
-    next_step "Then run 'claude' to sign in."
   fi
+  if ((CLAUDE_SIGN_IN_NEEDED)); then next_step "Run 'claude' in a terminal to sign in."; fi
   if selected gaming; then
-    if ((GAMING_RELOGIN_NEEDED)) && ! selected claude; then
+    if ((GAMING_RELOGIN_NEEDED)); then
       next_step "Log out and back in: this activates your membership in the gamemode group."
     fi
     next_step "Start Steam and enable Steam Play (Proton) for all titles under Settings > Compatibility."
     next_step "Tip: set a game's Steam launch options to 'gamemoderun mangohud %command%' for GameMode and the FPS overlay."
   fi
-  if selected theme; then
+  if ((THEME_RELOGIN_NEEDED)); then
     next_step "Log out and back in: fonts, cursor and app icons apply everywhere after that."
+  fi
+  if ((THEME_RELOGIN_NEEDED || LOGIN_THEME_CHANGED)); then
     next_step "Login screen: System Settings > Login Screen > Apply Plasma Settings… (colors, cursor, fonts)."
   fi
 }

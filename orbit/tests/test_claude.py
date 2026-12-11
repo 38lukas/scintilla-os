@@ -39,6 +39,14 @@ class StreamParserTest(unittest.TestCase):
         self.assertEqual(result["error"], "")
         self.assertEqual(parser.session_id, "5f1c2a7e-0d3b-4c41-9a8e-demo00000001")
 
+    def test_english_demo_conversation(self):
+        # Die englische Fassung der Demo hat denselben Ablauf: ein Werkzeug, ein orbit-run-Block, Erfolg.
+        _parser, events = replay("claude-conversation-en.jsonl")
+        self.assertEqual([e["kind"] for e in events if e["kind"] != "text"], ["session", "tool", "result"])
+        text = "".join(e["text"] for e in events if e["kind"] == "text")
+        self.assertEqual([part["kind"] for part in claude.split_answer(text)], ["text", "run", "text"])
+        self.assertTrue(events[-1]["ok"])
+
     def test_text_without_partial_messages(self):
         parser = claude.StreamParser()
         line = '{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"OK"}]}}\n'

@@ -12,11 +12,14 @@ ApplicationWindow {
     readonly property var pageNames: ["overview", "install", "health", "snapshots", "gaming", "claude", "settings"]
     property int page: Math.max(0, pageNames.indexOf(startPage))
     property double now: Date.now()
-    // Nur animieren, solange das Fenster zu sehen ist.
-    readonly property bool animating: visible && visibility !== Window.Minimized && visibility !== Window.Hidden
+    readonly property bool shown: visible && visibility !== Window.Minimized && visibility !== Window.Hidden
+    // Nur animieren, solange das Fenster zu sehen und aktiv ist.
+    readonly property bool animating: shown && active
+    // Seite des Ablaufs in der Konsole-Ansicht.
+    readonly property int runPage: ({ install: 1, update: 2, snapshot: 3, proton: 4, claude: 5 })[backend.terminal.flow] || 1
 
-    width: 1280
-    height: 800
+    width: backend.windowWidth
+    height: backend.windowHeight
     minimumWidth: 1060
     minimumHeight: 680
     visible: true
@@ -30,7 +33,44 @@ ApplicationWindow {
         if (backend.actionRunning !== "" && !quitConfirmed) {
             close.accepted = false
             quitDialog.open()
+        } else if (visibility === Window.Windowed) {
+            backend.saveWindowSize(width, height)
         }
+    }
+    onShownChanged: backend.setWindowHidden(!shown)
+
+    // Wechselt auf eine Seite, wenn es sie gerade gibt (Claude nur mit Addon).
+    function showPage(index) {
+        if (index >= 0 && index < pageNames.length && (index !== 5 || claudeOn)) page = index
+    }
+
+    // Lädt die Daten der aktuellen Seite neu (F5).
+    function refreshPage() {
+        if (page === 0 || page === 2) backend.recheckHealth()
+        if (page === 0 || page === 3) backend.refreshSnapshots()
+        if (page === 4) {
+            backend.refreshGaming()
+            backend.refreshProton()
+        }
+    }
+
+    Repeater {
+        model: window.pageNames.length
+        delegate: Item {
+            required property int index
+            Shortcut {
+                sequence: "Ctrl+" + (index + 1)
+                onActivated: window.showPage(index)
+            }
+        }
+    }
+    Shortcut {
+        sequence: "F5"
+        onActivated: window.refreshPage()
+    }
+    Shortcut {
+        sequence: "Ctrl+Q"
+        onActivated: window.close()
     }
 
     // Addon Claude aus: dessen Seite gibt es nicht mehr.
@@ -40,8 +80,9 @@ ApplicationWindow {
 
     Timer {
         interval: 1000
-        running: true
+        running: window.shown
         repeat: true
+        triggeredOnStart: true
         onTriggered: window.now = Date.now()
     }
 
@@ -67,9 +108,10 @@ ApplicationWindow {
                 Layout.preferredWidth: 236
                 Layout.fillHeight: true
                 current: window.page
+                runPage: window.runPage
                 animating: window.animating
                 onSelected: index => window.page = index
-                onShowRun: flow => window.page = ({ install: 1, update: 2, snapshot: 3, proton: 4, claude: 5 })[flow] || 1
+                onShowRun: window.page = window.runPage
             }
 
             StackLayout {
@@ -151,6 +193,26 @@ ApplicationWindow {
             toast.kind = kind
             toast.opacity = 1
             toastTimer.restart()
+        }
+        // Zweiter Start der App: Fenster nach vorn holen, mit --page auch die Seite wechseln.
+        function onPageRequested(name) {
+            window.showPage(window.pageNames.indexOf(name))
+            if (window.visibility === Window.Minimized) window.showNormal()
+            window.raise()
+            window.requestActivate()
+            window.alert(0)
+        }
+    }
+
+    // Frage oder Ende eines Ablaufs, während das Fenster nicht aktiv ist: in der Kontrollleiste melden.
+    Connections {
+        target: backend.terminal
+        function onPromptChanged() {
+            const kind = backend.terminal.prompt.kind || ""
+            if (kind !== "" && kind !== "close" && !window.active) window.alert(0)
+        }
+        function onFinished(flow, code) {
+            if (!window.active) window.alert(0)
         }
     }
 

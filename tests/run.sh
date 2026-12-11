@@ -46,15 +46,39 @@ stub() {
 
 # ── Schritt 1: Markierte Blöcke in CLAUDE.md ─────────────────────────────────
 
-# Testet remove_marked_block mit und ohne Endmarkierung.
+# Testet marked_block und remove_marked_block mit und ohne Endmarkierung.
 test_marked_block() {
   local f="$TMP/rc"
   printf 'mine1\n# >>> B >>>\nold\n# <<< B <<<\nmine2\n' >"$f"
+  check "marked block: prints the block with its markers" "# >>> B >>>|old|# <<< B <<<|" \
+    "$(. "$ROOT/lib/common.sh"; marked_block "$f" '# >>> B >>>' '# <<< B <<<' | tr '\n' '|')"
   (log() { :; }; . "$ROOT/lib/common.sh" >/dev/null 2>&1; remove_marked_block "$f" '# >>> B >>>' '# <<< B <<<')
   check "marked block: removes only the block" "mine1|mine2|" "$(tr '\n' '|' <"$f")"
   printf 'mine1\n# >>> B >>>\nold\nmine2\n' >"$f"
   (. "$ROOT/lib/common.sh" >/dev/null 2>&1; remove_marked_block "$f" '# >>> B >>>' '# <<< B <<<' >/dev/null)
   check "marked block: missing end keeps file" "1 mine1|# >>> B >>>|old|mine2|" "$? $(tr '\n' '|' <"$f")"
+}
+
+# Testet, dass die Claude-Notizen nur bei geändertem Inhalt neu geschrieben werden und wann neu anmelden nötig ist.
+test_claude_notes() {
+  local home="$TMP/claude-home" out
+  # shellcheck disable=SC2016  # die Variablen sollen erst beim eval ausgewertet werden
+  local load='HOME=$home SCRIPT_DIR=$ROOT; . "$ROOT/lib/common.sh"; . "$ROOT/steps/04-claude.sh"
+    claude_notes() { printf "%s\n" "$NOTES_BEGIN" "$NOTES_DATE_PREFIX$day)" "- CPU: $cpu" "$NOTES_END"; }'
+  mkdir -p "$home/.claude"
+  printf 'mine\n' >"$home/.claude/CLAUDE.md"
+  out=$(eval "$load"; day=2026-12-10 cpu=a; apply_claude_notes; day=2026-12-11; apply_claude_notes)
+  check "claude notes: written once, a new date alone changes nothing" "1|1|mine||<!-- >>> scintilla-os >>> -->|## System (erkannt am 2026-12-10)|" \
+    "$(grep -c '^\[Applied\]' <<<"$out")|$(grep -c '^\[Installed\]' <<<"$out")|$(head -n 4 "$home/.claude/CLAUDE.md" | tr '\n' '|')"
+  out=$(eval "$load"; day=2026-12-11 cpu=b; apply_claude_notes)
+  check "claude notes: changed content replaces the block" "1|1|- CPU: b" \
+    "$(grep -c '^\[Applied\]' <<<"$out")|$(grep -c 'scintilla-os >>>' "$home/.claude/CLAUDE.md")|$(grep '^- CPU' "$home/.claude/CLAUDE.md")"
+
+  out=$(eval "$load"; shopt -s lastpipe; kreadconfig6() { :; }; kwriteconfig6() { :; }
+    apply_local_bin_path >/dev/null; apply_claude_shortcuts >/dev/null; echo "$CLAUDE_RELOGIN_NEEDED"
+    CLAUDE_RELOGIN_NEEDED=0; kreadconfig6() { [[ "$*" == *Claude.desktop* ]] && echo Meta+C || echo Meta+Shift+C; }
+    apply_local_bin_path >/dev/null; apply_claude_shortcuts >/dev/null; echo "$CLAUDE_RELOGIN_NEEDED")
+  check "claude: log out hint only after a change" "1|0|" "$(tr '\n' '|' <<<"$out")"
 }
 
 # ── Schritt 2: Ausgabe von install.sh (lib/common.sh) ────────────────────────
@@ -526,7 +550,8 @@ test_theme() {
   theme_stubs "$bin" "$store" "$log"
   printf 'mine\n' >"$home/.bashrc"
 
-  out=$(eval "$load"; apply_theme)
+  out=$(eval "$load"; apply_theme; echo "relogin=$THEME_RELOGIN_NEEDED")
+  has_line "theme: first run asks to log out" "$out" "relogin=1"
   has_line "theme: color scheme has the accent" "$(<"$home/.local/share/color-schemes/Scintilla.colors")" "BackgroundNormal=226,121,78"
   has_line "theme: color scheme is named" "$(<"$home/.local/share/color-schemes/Scintilla.colors")" "ColorScheme=Scintilla"
   has_line "theme: color scheme selected" "$(<"$log")" "plasma-apply-colorscheme Scintilla"
@@ -547,9 +572,9 @@ test_theme() {
   check "theme: panel script never rebuilds or removes" 0 "$(grep -cE 'new Panel|loadTemplate|loadSerializedLayout|remove\(|resetLayout|lookandfeel' "$store/panel.js")"
 
   calls=$(wc -l <"$log")
-  out=$(eval "$load"; apply_theme)
-  check "theme: second run changes nothing" "0|0|1" \
-    "$(grep -cE '^\[(Applied|Installing)\]' <<<"$out")|$(($(wc -l <"$log") - calls))|$(grep -c '^# >>> scintilla-os prompt >>>$' "$home/.bashrc")"
+  out=$(eval "$load"; apply_theme; echo "relogin=$THEME_RELOGIN_NEEDED")
+  check "theme: second run changes nothing" "0|0|1|1" \
+    "$(grep -cE '^\[(Applied|Installing)\]' <<<"$out")|$(($(wc -l <"$log") - calls))|$(grep -c '^# >>> scintilla-os prompt >>>$' "$home/.bashrc")|$(grep -cx 'relogin=0' <<<"$out")"
 
   # Altes Schema und alte Zeiger (z. B. nach einem Farbwechsel): beides muss neu geladen werden.
   calls=$(wc -l <"$log")
@@ -737,8 +762,8 @@ test_snapshots() {
 
   out=$(run_snapshot_helper)
   check "snapshot helper: lists by default" "snapper -c root list|" "$(tr '\n' '|' <<<"$out")"
-  out=$(run_snapshot_helper --app create before update </dev/null)
-  check "snapshot helper: creates and waits for Enter" "Snapshot 7 created: before update|[?] Press Enter to close. |" "$(tr '\n' '|' <<<"$out")"
+  out=$(run_snapshot_helper create before update </dev/null)
+  check "snapshot helper: creates with the description" "Snapshot 7 created: before update|" "$(tr '\n' '|' <<<"$out")"
   out=$(run_snapshot_helper restore 3 <<<n)
   has_line "snapshot helper: restore says no" "$out" "Nothing changed."
   check "snapshot helper: restore does nothing on no" "" "$(snapshot_helper_calls)"
@@ -759,7 +784,7 @@ test_snapshots() {
     HOME="$TMP/snap-home" SCRIPT_DIR=$ROOT
     . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"; . "$ROOT/steps/08-snapshots.sh"
     install_if_changed() { cat >"$TMP/snap-installed"; }
-    install_snapshot_app
+    install_snapshot_command
   )
   check "snapshots: command installed unchanged" 0 "$(cmp "$ROOT/bin/scintilla-snapshot" "$TMP/snap-installed"; echo $?)"
 }
@@ -905,7 +930,9 @@ test_login_screen() {
   mkdir -p "$home"
   theme_stubs "$bin" "$store" "$log"
 
-  out=$(eval "$load"; sudo() { "$@"; }; install_login_theme_files "$root"; install_login_theme_files "$root")
+  out=$(eval "$load"; shopt -s lastpipe; sudo() { "$@"; }; install_login_theme_files "$root"; echo "changed=$LOGIN_THEME_CHANGED"
+    LOGIN_THEME_CHANGED=0; install_login_theme_files "$root"; echo "changed=$LOGIN_THEME_CHANGED")
+  check "login screen: hint only after a change" "changed=1|changed=0|" "$(grep '^changed=' <<<"$out" | tr '\n' '|')"
   check "login screen: color scheme and cursor copied" "1|yes" \
     "$(grep -cx 'Name=Scintilla' "$root/usr/share/color-schemes/Scintilla.colors")|$([[ -f "$root/usr/share/icons/Scintilla/index.theme" ]] && echo yes || echo no)"
   check "login screen: second run changes nothing" 2 "$(grep -c '^\[Installed\].*(login screen)' <<<"$out")"
@@ -999,6 +1026,7 @@ test_proton() {
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 test_marked_block
+test_claude_notes
 test_output
 test_system
 test_nvidia_launcher

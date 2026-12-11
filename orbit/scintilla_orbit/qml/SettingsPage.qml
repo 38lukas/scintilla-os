@@ -47,7 +47,7 @@ Item {
                 anchors.top: languages.bottom
                 anchors.topMargin: 14
                 width: parent.width
-                text: Lang.tr("Applies right away. The output of the Scintilla scripts stays English.")
+                text: Lang.tr("Applies right away. The console output of the Scintilla scripts stays English.")
                 color: Theme.fgMuted
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

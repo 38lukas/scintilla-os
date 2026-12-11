@@ -160,6 +160,11 @@ enable_unit() {
   applied "Enabled $1"
 }
 
+# Gibt den Block zwischen zwei Markierungszeilen samt Markierungen aus (leer, wenn er fehlt).
+marked_block() {
+  B=$2 E=$3 awk '$0 == ENVIRON["B"] { on = 1 } on { print } $0 == ENVIRON["E"] { on = 0 }' "$1"
+}
+
 # Löscht den Block zwischen zwei Markierungszeilen; fehlt das Ende, bleibt die Datei unverändert.
 remove_marked_block() {
   local file=$1 begin=$2 end=$3 tmp

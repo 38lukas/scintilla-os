@@ -1,6 +1,7 @@
 """Startet Scintilla Orbit: Qt-Anwendung, Backend und QML-Oberfläche."""
 
 import argparse
+import os
 import signal
 import sys
 from pathlib import Path
@@ -17,6 +18,9 @@ DEMO_ANSWER_DELAY_MS = 500
 # Versteckte Claude-Demo (--demo-claude): spielt eine aufgezeichnete Unterhaltung statt claude ab.
 DEMO_CLAUDE = PACKAGE_DIR.parent / "tests" / "fixtures" / "claude-conversation.jsonl"
 DEMO_CLAUDE_DELAY_MS = 600
+# Einzelinstanz: Über diesen lokalen Socket meldet sich ein zweiter Start bei der laufenden App.
+INSTANCE_NAME = f"scintilla-orbit-{os.getuid()}"
+INSTANCE_TIMEOUT_MS = 500
 
 
 # Liest die Kommandozeile.
@@ -24,11 +28,57 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(prog="scintilla-orbit", description="Scintilla OS dashboard")
     parser.add_argument("--screenshot", metavar="PATH", help="save a screenshot after a few seconds and quit")
     parser.add_argument("--page", choices=["overview", "install", "health", "snapshots", "gaming", "claude", "settings"],
-                        default="overview", help="page to open at start")
+                        help="page to open at start")
     parser.add_argument("--lang", choices=["en", "de"], help="language for this start only (the saved setting stays)")
+    # Nur für Bilder: feste Fenstergröße, z. B. 900x680.
+    parser.add_argument("--size", metavar="WxH", help=argparse.SUPPRESS)
     parser.add_argument("--demo-console", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--demo-claude", action="store_true", help=argparse.SUPPRESS)
     return parser.parse_args(argv)
+
+
+# Liest "900x680" (None, wenn es nicht passt).
+def parse_size(text):
+    try:
+        width, height = (int(part) for part in (text or "").lower().split("x"))
+    except ValueError:
+        return None
+    return (width, height) if width > 0 and height > 0 else None
+
+
+# Meldet sich bei einer schon laufenden App (holt sie nach vorn, optional mit Seite); wahr, wenn eine läuft.
+def notify_running(page):
+    from PySide6.QtNetwork import QLocalSocket
+
+    socket = QLocalSocket()
+    socket.connectToServer(INSTANCE_NAME)
+    if not socket.waitForConnected(INSTANCE_TIMEOUT_MS):
+        return False
+    socket.write((page or "").encode() + b"\n")
+    socket.waitForBytesWritten(INSTANCE_TIMEOUT_MS)
+    socket.disconnectFromServer()
+    return True
+
+
+# Nimmt Meldungen weiterer Starts an und reicht die gewünschte Seite an das Backend.
+def listen_for_starts(app, backend):
+    from PySide6.QtNetwork import QLocalServer
+
+    # Rest eines abgestürzten Starts entfernen; eine laufende App hätte oben schon geantwortet.
+    QLocalServer.removeServer(INSTANCE_NAME)
+    server = QLocalServer(app)
+
+    def accept():
+        connection = server.nextPendingConnection()
+        while connection is not None:
+            connection.readyRead.connect(
+                lambda c=connection: backend.requestPage(bytes(c.readAll()).decode("utf-8", "replace").strip()))
+            connection.disconnected.connect(connection.deleteLater)
+            connection = server.nextPendingConnection()
+
+    server.newConnection.connect(accept)
+    if not server.listen(INSTANCE_NAME):
+        print(f"Single instance check is off: {server.errorString()}", file=sys.stderr)
 
 
 # Speichert ein Bild des Fensters; gibt zurück, ob es geklappt hat.
@@ -125,10 +175,20 @@ def main(argv=None):
     app.setDesktopFileName("scintilla-orbit")
     app.setWindowIcon(QIcon.fromTheme("scintilla-orbit", QIcon(str(ICON_FILE))))
 
+    # Bilder und Demos laufen neben einer offenen App; nur der normale Start ist eine Einzelinstanz.
+    single = not (args.screenshot or args.demo_console or args.demo_claude)
+    if single and notify_running(args.page):
+        print("Scintilla Orbit is already running, showing its window.")
+        return 0
+
     backend = Backend(language=args.lang, claude_demo=str(DEMO_CLAUDE) if args.demo_claude else "")
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
-    engine.setInitialProperties({"startPage": "install" if args.demo_console else args.page})
+    properties = {"startPage": "install" if args.demo_console else args.page or "overview"}
+    size = parse_size(args.size)
+    if size:
+        properties.update(width=size[0], height=size[1])
+    engine.setInitialProperties(properties)
     engine.load(QUrl.fromLocalFile(str(QML_MAIN)))
     if not engine.rootObjects():
         print("Could not load the QML interface.", file=sys.stderr)
@@ -136,6 +196,8 @@ def main(argv=None):
     window = engine.rootObjects()[0]
 
     app.aboutToQuit.connect(backend.shutdown)
+    if single:
+        listen_for_starts(app, backend)
     backend.start()
     if args.demo_console:
         # Erst starten, wenn die Oberfläche ihre Farben an den Runner gegeben hat.

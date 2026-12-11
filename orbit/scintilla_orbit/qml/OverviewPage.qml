@@ -124,7 +124,7 @@ Flickable {
                         RowLayout {
                             spacing: 8
                             OText {
-                                text: Math.round(page.sys.cpu || 0) + "%"
+                                text: Lang.percent(page.sys.cpu || 0)
                                 mono: true
                                 font.pixelSize: 30
                                 font.weight: Font.DemiBold
@@ -180,7 +180,7 @@ Flickable {
                             Layout.alignment: Qt.AlignVCenter
                             value: modelData.percent / 100
                             color: modelData.percent >= 95 ? Theme.red : modelData.percent >= 85 ? Theme.yellow : Theme.accent
-                            label: Math.round(modelData.percent) + "%"
+                            label: Lang.percent(modelData.percent)
                             name: modelData.mount
                             caption: Lang.tr("%1 free", Theme.bytes(modelData.total - modelData.used))
                         }
@@ -249,7 +249,7 @@ Flickable {
         // ── Health, Updates, Snapshots ──
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 172
+            Layout.preferredHeight: 204
             spacing: 16
 
             Card {
@@ -290,13 +290,21 @@ Flickable {
                         }
                     }
                     Repeater {
-                        model: (page.health.checks || []).filter(c => c.status === "FAIL" || c.status === "WARN").slice(0, 2)
+                        id: problemLines
+                        // Fehler vor Warnungen; mehr als zwei stehen als "+N weitere" in der zweiten Zeile.
+                        readonly property var problems: (page.health.checks || []).filter(c => c.status === "FAIL")
+                                                        .concat((page.health.checks || []).filter(c => c.status === "WARN"))
+                        model: problems.slice(0, 2)
                         delegate: OText {
                             required property var modelData
+                            required property int index
+                            readonly property int more: index === 1 ? problemLines.problems.length - 2 : 0
                             Layout.fillWidth: true
-                            text: modelData.name + ": " + modelData.detail
+                            text: Lang.out(modelData.name) + ": " + Lang.out(modelData.detail) + (more > 0 ? "  ·  " + Lang.tr("+%1 more", more) : "")
                             color: Theme.statusColor(modelData.status)
                             font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
                         }
                     }
                     OText {
@@ -326,7 +334,7 @@ Flickable {
                     id: updTitle
                     width: parent.width
                     title: Lang.tr("Updates")
-                    extra: page.updates.source || ""
+                    extra: page.updates.source === "checked now" ? "" : Lang.out(page.updates.source || "")
                 }
                 ColumnLayout {
                     anchors.top: updTitle.bottom
@@ -365,6 +373,8 @@ Flickable {
                               : page.updates.commits === 0 ? Lang.tr("Scintilla OS repo up to date (last fetch)") : Lang.tr("Scintilla OS repo: no upstream info")
                         color: page.updates.commits > 0 ? Theme.accentBright : Theme.fgDim
                         font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
                     }
                 }
                 MouseArea {
@@ -396,13 +406,13 @@ Flickable {
                     readonly property var newest: page.snaps.items && page.snaps.items.length ? page.snaps.items[0] : null
                     OText {
                         Layout.fillWidth: true
-                        text: parent.newest ? "#" + parent.newest.number + "  " + parent.newest.description : (page.snaps.loading ? Lang.tr("Loading…") : Lang.tr("No snapshots"))
+                        text: parent.newest ? "#" + parent.newest.number + "  " + Lang.out(parent.newest.description) : (page.snaps.loading ? Lang.tr("Loading…") : Lang.tr("No snapshots"))
                         font.pixelSize: 16
                         font.weight: Font.Bold
                     }
                     OText {
                         Layout.fillWidth: true
-                        text: parent.newest ? parent.newest.date : Lang.tr(page.snaps.reason || "")
+                        text: parent.newest ? Lang.dateTime(parent.newest.date) : Lang.tr(page.snaps.reason || "")
                         mono: !!parent.newest
                         color: Theme.fgMuted
                         font.pixelSize: 12
@@ -450,7 +460,7 @@ Flickable {
         // ── Leistungsmodus und Windows ──
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 96
+            Layout.preferredHeight: Math.max(96, modeColumn.implicitHeight + 2 * modeCard.padding)
             spacing: 16
 
             Card {
@@ -461,6 +471,12 @@ Flickable {
                 revealDelay: 380
                 readonly property bool gaming: page.power.gaming === true
                 border.color: gaming ? Theme.alpha(Theme.accentBright, 0.6) : Theme.alpha(Theme.fg, 0.06)
+                // Unter den Chips, damit deren Klick nicht zur Seite Gaming springt.
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: page.navigate(4)
+                }
                 RowLayout {
                     anchors.fill: parent
                     spacing: 14
@@ -471,6 +487,7 @@ Flickable {
                         Layout.preferredHeight: 52
                     }
                     Column {
+                        id: modeColumn
                         Layout.fillWidth: true
                         spacing: 2
                         OText {
@@ -490,17 +507,51 @@ Flickable {
                         }
                         OText {
                             width: parent.width
-                            text: !page.power.available ? Lang.tr("Run: bash install.sh apps")
-                                  : modeCard.gaming ? Lang.tr("Until the next reboot") : Lang.tr("Switch on the Gaming page")
+                            visible: !page.power.available || modeCard.gaming
+                            text: !page.power.available ? Lang.tr("Run: bash install.sh apps") : Lang.tr("Until the next reboot")
                             color: Theme.fgDim
                             font.pixelSize: 12
                         }
+                        // Direkt umschalten, ohne die Seite Gaming zu öffnen.
+                        Flow {
+                            width: parent.width
+                            topPadding: 6
+                            spacing: 6
+                            visible: page.power.available
+                            Repeater {
+                                model: ["power-saver", "balanced", "performance", "gaming"]
+                                delegate: Rectangle {
+                                    id: modeChip
+                                    required property string modelData
+                                    readonly property bool current: page.power.mode === modelData
+                                    readonly property bool pending: page.power.pending === modelData
+                                    width: modeLabel.implicitWidth + 20
+                                    height: 24
+                                    radius: 12
+                                    opacity: page.power.busy && !pending ? 0.45 : 1
+                                    color: current || pending ? Theme.alpha(Theme.accent, 0.18)
+                                           : Theme.alpha(Theme.fg, modeMouse.containsMouse ? 0.1 : 0.04)
+                                    border.width: 1
+                                    border.color: current ? Theme.alpha(Theme.accentBright, 0.7) : Theme.alpha(Theme.fg, 0.1)
+                                    OText {
+                                        id: modeLabel
+                                        anchors.centerIn: parent
+                                        text: modeChip.pending ? Lang.tr("Switching…") : Lang.modeName(modeChip.modelData)
+                                        color: modeChip.current ? Theme.accentBright : Theme.fgMuted
+                                        font.pixelSize: 11
+                                        font.weight: Font.Bold
+                                    }
+                                    MouseArea {
+                                        id: modeMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: if (!page.power.busy && !modeChip.current) backend.setPowerMode(modeChip.modelData)
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: page.navigate(4)
                 }
             }
 

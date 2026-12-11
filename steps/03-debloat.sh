@@ -1,6 +1,6 @@
 # Scintilla OS, Schritt 4: Entschlacken (Bereich "debloat").
 
-[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh" >&2; exit 1; }
+[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh debloat" >&2; exit 1; }
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 

@@ -11,6 +11,8 @@ from .claude_chat import ClaudeChat
 from .runner import Runner
 
 SYSTEM_INTERVAL_MS = 2000
+# Fenster minimiert: Niemand sieht die Werte, seltener abfragen.
+SYSTEM_INTERVAL_HIDDEN_MS = 30_000
 SLOW_INTERVAL_MS = 60_000
 CPU_HISTORY = 60
 DOCTOR_TIMEOUT_MS = 150_000
@@ -19,6 +21,11 @@ DOCTOR_MAX_AGE_S = 30 * 60
 
 # Exit-Codes von pkexec: Anmeldung abgebrochen oder nicht erlaubt.
 PKEXEC_DENIED = (126, 127)
+
+# Fenstergröße: Standard und Grenzen für den gespeicherten Wert.
+WINDOW_DEFAULT = (1280, 800)
+WINDOW_MIN = (1060, 680)
+WINDOW_MAX = (7680, 4320)
 
 # Kurzbeschreibungen nach dem Abschnitt "Bereiche" der README von Scintilla OS; die Oberfläche übersetzt sie.
 AREAS = [
@@ -31,6 +38,15 @@ AREAS = [
     {"id": "gaming", "label": "Gaming", "text": "Steam, Heroic, GameMode, MangoHud on the Nvidia GPU"},
     {"id": "theme", "label": "Theme", "text": "Warm near-black with terracotta orange. Log out after"},
 ]
+
+
+# Gibt eine gespeicherte Fenstergröße in gültigen Grenzen zurück (Standard, wenn sie fehlt oder kaputt ist).
+def window_size(saved):
+    try:
+        width, height = (int(value) for value in saved)
+    except (TypeError, ValueError):
+        return WINDOW_DEFAULT
+    return (min(max(width, WINDOW_MIN[0]), WINDOW_MAX[0]), min(max(height, WINDOW_MIN[1]), WINDOW_MAX[1]))
 
 
 class Backend(QObject):
@@ -46,6 +62,8 @@ class Backend(QObject):
     languageChanged = Signal()
     claudeChanged = Signal()
     notice = Signal(str, str)
+    # Eine zweite Instanz wurde gestartet: Fenster nach vorn holen, optional mit Seite (--page).
+    pageRequested = Signal(str)
     # Ergebnisse aus dem Hintergrund-Thread kommen über dieses Signal in den GUI-Thread.
     _delivered = Signal(str, object)
 
@@ -56,10 +74,14 @@ class Backend(QObject):
         saved_settings = settings.load()
         saved = saved_settings.get("language")
         self._lang = next((lang for lang in (language, saved) if lang in i18n.LANGUAGES), i18n.system_language())
+        self._window = window_size(saved_settings.get("window"))
+        self._doctor_tried = 0
+        self._proton_ran = False
         self._power = {**collectors.power_status(helper=""), "busy": False, "pending": ""}
         self._power_proc = None
         self._gaming = []
-        self._proton = {**collectors.proton_status(helper="", fixture=""), "available": True, "loading": True}
+        self._proton = {**collectors.proton_status(helper="", fixture=""), "available": True, "loading": True,
+                        "ranHere": False}
         self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="orbit")
         self._pending = set()
         self._cpu_history = []
@@ -103,14 +125,12 @@ class Backend(QObject):
 
     # ── Start und Abfragen ───────────────────────────────────────────────────
 
-    # Startet die Abfragen; der Doctor läuft nur, wenn der Zwischenspeicher zu alt ist.
+    # Startet die Abfragen; der Doctor läuft nur, wenn der Zwischenspeicher zu alt ist (siehe _poll_slow).
     def start(self):
         self._poll_fast()
         self._poll_slow()
         self._fast.start()
         self._slow.start()
-        if time.time() - self._health.get("checkedAt", 0) > DOCTOR_MAX_AGE_S:
-            self.recheckHealth()
 
     # Beendet laufende Hintergrundarbeit beim Schließen.
     def shutdown(self):
@@ -159,6 +179,10 @@ class Backend(QObject):
             return repo, collectors.commits_behind(repo)
         self._submit("commits", commits)
         self.refreshGaming()
+        # Ergebnis zu alt: neu prüfen, aber nicht während eines Ablaufs und nicht öfter als der letzte Versuch erlaubt.
+        newest = max(self._health.get("checkedAt", 0), self._doctor_tried)
+        if not self._terminal.running and time.time() - newest > DOCTOR_MAX_AGE_S:
+            self.recheckHealth()
 
     # Übernimmt ein Ergebnis aus dem Hintergrund im GUI-Thread.
     @Slot(str, object)
@@ -194,7 +218,7 @@ class Backend(QObject):
             self._gaming = result
             self.gamingChanged.emit()
         elif kind == "proton":
-            self._proton = {**result, "loading": False}
+            self._proton = {**result, "loading": False, "ranHere": self._proton_ran}
             self.protonChanged.emit()
 
     # ── Doctor ───────────────────────────────────────────────────────────────
@@ -204,6 +228,7 @@ class Backend(QObject):
     def recheckHealth(self):
         if self._doctor is not None:
             return
+        self._doctor_tried = time.time()
         program = collectors.find_command("scintilla-doctor")
         if not program:
             self._health.update(available=False, running=False,
@@ -273,12 +298,28 @@ class Backend(QObject):
         self._terminal.start(flow, title, [program, *args], ok_codes)
 
     # Nach einem Ablauf: Schnappschüsse und Commits neu lesen, nach Install und Update auch den Gesundheitscheck.
-    def _flow_finished(self, flow, _code):
+    def _flow_finished(self, flow, code):
+        self._flow_notice(flow, code)
         self._poll_slow()
         if flow in ("install", "update"):
             self.recheckHealth()
         elif flow == "proton":
+            self._proton_ran = True
             self.refreshProton()
+
+    # Meldet das Ende eines Ablaufs als Hinweis, damit man es auch auf einer anderen Seite mitbekommt.
+    def _flow_notice(self, flow, code):
+        title, state = self._terminal.title, self._terminal.state
+        if state == "cancelled":
+            self.notice.emit(self._tr("%1 was cancelled.", title), "warn")
+        elif state == "failed" and code < 0:
+            self.notice.emit(self._tr("%1 failed (signal %2).", title, -code), "fail")
+        elif state == "failed":
+            self.notice.emit(self._tr("%1 failed (exit %2).", title, code), "fail")
+        elif flow == "update" and code == 1:
+            self.notice.emit(self._tr("%1 finished, failures remain.", title), "warn")
+        else:
+            self.notice.emit(self._tr("%1 finished.", title), "info")
 
     # Installiert Bereiche (leere Liste: alle).
     @Slot(list)
@@ -314,7 +355,7 @@ class Backend(QObject):
 
     # Testablauf ohne Systemänderung (--demo-console): Skript aus tests/fixtures.
     def startDemo(self, script):
-        self._terminal.start("install", "Demo flow", ["bash", str(script)])
+        self._terminal.start("install", self._tr("Demo run"), ["bash", str(script)])
 
     # Liest die Schnappschüsse sofort neu.
     @Slot()
@@ -375,7 +416,7 @@ class Backend(QObject):
         if error == QProcess.FailedToStart:
             self._power_done(self._tr("pkexec not found (package polkit)."))
 
-    # Wertet das Ende des Helfers aus; seine Fehlermeldung bleibt Englisch.
+    # Wertet das Ende des Helfers aus; seine Fehlermeldung bleibt Englisch und steht als Zitat hinter "meldet:".
     def _power_finished(self, code, status):
         if self._power_proc is None:
             return
@@ -385,7 +426,8 @@ class Backend(QObject):
         elif code in PKEXEC_DENIED:
             self._power_done(self._tr("Not allowed. Run once: bash install.sh apps"))
         else:
-            self._power_done(errors[-1].removeprefix("[Error] ") if errors else self._tr("scintilla-power failed."))
+            self._power_done(self._tr("scintilla-power reports: %1", errors[-1].removeprefix("[Error] ")) if errors
+                             else self._tr("scintilla-power failed."))
 
     # Wechselt den Leistungsmodus (power-saver, balanced, performance, gaming).
     @Slot(str)
@@ -441,11 +483,37 @@ class Backend(QObject):
             return
         self._terminal.start("claude", self._tr("Command from Claude"), ["bash", "-c", command])
 
+    # ── Fenster ──────────────────────────────────────────────────────────────
+
+    # Merkt sich die Fenstergröße für den nächsten Start.
+    @Slot(int, int)
+    def saveWindowSize(self, width, height):
+        size = window_size([width, height])
+        if size != self._window:
+            self._window = size
+            settings.save({**settings.load(), "window": list(size)})
+
+    # Fenster minimiert oder wieder da: die schnellen Werte seltener oder wieder alle zwei Sekunden abfragen.
+    @Slot(bool)
+    def setWindowHidden(self, hidden):
+        self._fast.setInterval(SYSTEM_INTERVAL_HIDDEN_MS if hidden else SYSTEM_INTERVAL_MS)
+        if not hidden:
+            self._poll_fast()
+
+    # Holt das Fenster nach vorn (Start einer zweiten Instanz), optional gleich auf eine Seite.
+    def requestPage(self, page):
+        self.pageRequested.emit(page)
+
     # ── Sprache und Zwischenablage ───────────────────────────────────────────
 
     # Übersetzt einen Text der Oberfläche in die gewählte Sprache.
     def _tr(self, text, *args):
         return i18n.translate(self._lang, text, *args)
+
+    # Übersetzt eine bekannte Zeile aus der Ausgabe der Scintilla-Skripte (Prüfzeilen, Fragen); sonst unverändert.
+    @Slot(str, result=str)
+    def translateOutput(self, text):
+        return i18n.translate_output(self._lang, text)
 
     # Stellt die Sprache um und speichert sie; die Oberfläche zeichnet sich sofort neu.
     @Slot(str)
@@ -519,6 +587,12 @@ class Backend(QObject):
     def _get_launch_options(self):
         return collectors.STEAM_LAUNCH_OPTIONS
 
+    def _get_window_width(self):
+        return self._window[0]
+
+    def _get_window_height(self):
+        return self._window[1]
+
     system = Property("QVariantMap", _get_system, notify=systemChanged)
     gpu = Property("QVariantMap", _get_gpu, notify=gpuChanged)
     health = Property("QVariantMap", _get_health, notify=healthChanged)
@@ -534,6 +608,8 @@ class Backend(QObject):
     language = Property(str, _get_language, notify=languageChanged)
     translations = Property("QVariantMap", _get_translations, notify=languageChanged)
     launchOptions = Property(str, _get_launch_options, constant=True)
+    windowWidth = Property(int, _get_window_width, constant=True)
+    windowHeight = Property(int, _get_window_height, constant=True)
     claude = Property(QObject, _get_claude, constant=True)
     claudeEnabled = Property(bool, _get_claude_enabled, notify=claudeChanged)
     claudeAvailable = Property(bool, _get_claude_available, notify=claudeChanged)

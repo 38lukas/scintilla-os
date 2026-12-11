@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Scintilla OS: Schnappschüsse von / (Snapper) anzeigen, anlegen und zurückspielen.
-# Aufruf: scintilla-snapshot [--app] [list | create [Beschreibung] | restore <Nummer>]
-#   --app: Fenster bis Enter offen halten (App "Scintilla Snapshot").
-# restore löscht nichts: Das bisherige System bleibt als @old-<Datum> erhalten.
+# Aufruf: scintilla-snapshot [list | create [Beschreibung] | restore <Nummer>]
+# Scintilla Orbit ruft create und restore auf. restore löscht nichts: Das bisherige System bleibt als @old-<Datum> erhalten.
 set -euo pipefail
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
@@ -24,11 +23,10 @@ fi
 
 # Ordner, in dem restore die oberste Ebene des Dateisystems einhängt (leer: nichts eingehängt).
 top=""
-app=false
 
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
-# Stellt eine Frage und legt die Antwort in $answer ab (Frage, Tasten; leer: nur Enter).
+# Stellt eine Frage und legt die Antwort in $answer ab (Frage, Tasten wie y/N).
 ask() {
   printf '%s[?]%s %s%s%s%s ' "$C_ACCENT" "$C_RESET" "$C_BOLD" "$1" "$C_RESET" "${2:+ [$2]}"
   answer=""
@@ -46,7 +44,6 @@ on_exit() {
     # rmdir statt rm -r: Bleibt die oberste Ebene eingehängt, darf hier nichts gelöscht werden.
     rmdir "$top" || true
   fi
-  if $app; then ask "Press Enter to close." ""; fi
 }
 
 # Ruft snapper für / auf; mit sudo, wenn der Benutzer die Schnappschüsse selbst nicht lesen darf.
@@ -133,10 +130,6 @@ EOF
 
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
-if [[ "${1:-}" == --app ]]; then
-  app=true
-  shift
-fi
 trap on_exit EXIT
 
 case ${1:-list} in

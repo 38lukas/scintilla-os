@@ -9,7 +9,8 @@ STATUSES = ("OK", "NOTE", "WARN", "FAIL", "SKIP")
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _RULE = re.compile(r"^── (?P<title>.+?) ─{3,}(?: (?P<extra>.*))?$")
 _REPORT = re.compile(r"^\[(?P<status>OK|NOTE|WARN|FAIL|SKIP)\]\s+(?P<rest>.*)$")
-_CLEAN = re.compile(r"^\[(?P<group>[^\]]+)\]\s+(?P<size>\S+)\s+(?P<text>.*)$")
+# Die Größe kann fehlen (Journal: vorher unbekannt).
+_CLEAN = re.compile(r"^\[(?P<group>[^\]]+)\]\s+(?:(?P<size>\d[\d.]*[KMGT]?B)\s+)?(?P<text>.*)$")
 _RESULT = re.compile(r"^(?P<warns>\d+) warnings? · (?P<fails>\d+) failures?$")
 _PACMAN = re.compile(r"pacman: (?P<count>\d+) pending(?: \((?P<source>[^)]*)\))?")
 _AUR = re.compile(r"AUR: (?P<count>\d+) pending")
@@ -76,7 +77,7 @@ def parse_doctor(text):
             continue
         clean = _CLEAN.match(line) if section == "Clean" else None
         if clean:
-            clean_items.append({k: clean.group(k) for k in ("group", "size", "text")})
+            clean_items.append({k: clean.group(k) or "" for k in ("group", "size", "text")})
             continue
         result = _RESULT.match(line)
         if result:

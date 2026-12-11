@@ -121,8 +121,8 @@ Item {
                     spacing: 28
                     Repeater {
                         model: [
-                            { label: "Power profile", value: page.power.ppd },
-                            { label: "CPU preference (EPP)", value: page.power.epp },
+                            { label: "Power profile", value: Lang.powerValue(page.power.ppd) },
+                            { label: "CPU preference (EPP)", value: Lang.powerValue(page.power.epp) },
                             { label: "Scheduler", value: [(page.power.scx || "").split("_").slice(0, 2).join(" "), page.power.scxFlags].filter(s => s).join(" ") },
                             { label: "Nvidia power saving", value: page.power.nvidiaPm === "on" ? Lang.tr("off, GPU stays awake") : page.power.nvidiaPm === "auto" ? Lang.tr("automatic") : page.power.nvidiaPm }
                         ]
@@ -138,6 +138,8 @@ Item {
                                 mono: true
                                 font.pixelSize: 15
                                 font.weight: Font.DemiBold
+                                wrapMode: Text.Wrap
+                                elide: Text.ElideNone
                             }
                         }
                     }
@@ -211,7 +213,8 @@ Item {
                     }
                     OText {
                         Layout.fillWidth: true
-                        visible: page.proton.available && page.proton.steamRunning && !page.proton.loading
+                        // Nur nach einer Installation in dieser Sitzung: Vorher gibt es nichts, was Steam neu sehen müsste.
+                        visible: page.proton.available && page.proton.steamRunning && page.proton.ranHere === true && !page.proton.loading
                         text: Lang.tr("Steam is running. Restart Steam so it sees a new Proton-GE version.")
                         color: Theme.yellow
                         font.pixelSize: 13

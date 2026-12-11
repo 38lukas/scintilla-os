@@ -87,7 +87,7 @@ install_app() {
 # Legt Starter, .desktop-Datei (mit vollem Pfad) und Symbol an.
 install_launcher() {
   write_if_changed "$BIN_FILE" 755 "Launcher ($BIN_FILE)" <"$SCRIPT_DIR/bin/scintilla-orbit"
-  sed -e "s|^Exec=.*|Exec=$BIN_FILE|" -e "s|^TryExec=.*|TryExec=$BIN_FILE|" "$SCRIPT_DIR/data/scintilla-orbit.desktop" \
+  sed -e "s|^Exec=scintilla-orbit|Exec=$BIN_FILE|" -e "s|^TryExec=.*|TryExec=$BIN_FILE|" "$SCRIPT_DIR/data/scintilla-orbit.desktop" \
     | write_if_changed "$DESKTOP_FILE" 644 "App menu entry"
   write_if_changed "$ICON_FILE" 644 "Icon" <"$SCRIPT_DIR/data/scintilla-orbit.svg"
   if command -v update-desktop-database >/dev/null 2>&1; then

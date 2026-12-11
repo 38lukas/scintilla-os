@@ -9,6 +9,14 @@ Item {
     // Addon Claude: Frage zu einer WARN/FAIL-Zeile, Main springt damit auf die Seite Claude.
     signal askClaude(string question)
 
+    // Probleme zuerst: FAIL, WARN, NOTE, dann der Rest; innerhalb einer Gruppe bleibt die Reihenfolge des Doctors.
+    function sorted(checks) {
+        const rank = { FAIL: 0, WARN: 1, NOTE: 2 }
+        return (checks || []).map((check, index) => ({ check: check, index: index }))
+            .sort((a, b) => ((rank[a.check.status] ?? 3) - (rank[b.check.status] ?? 3)) || (a.index - b.index))
+            .map(entry => entry.check)
+    }
+
     Flickable {
         id: page
         anchors.fill: parent
@@ -37,6 +45,8 @@ Item {
                 subtitle: page.health.running ? Lang.tr("Running scintilla-doctor… (read only, may take up to a minute)")
                           : (page.health.header ? page.health.header + "  ·  " : "") + Lang.tr("checked %1", Theme.ago(page.health.checkedAt, page.now))
                 PillButton {
+                    // Ohne offene Updates ist Neu prüfen der nächste sinnvolle Schritt.
+                    kind: (page.updates.total || 0) > 0 ? "ghost" : "primary"
                     text: page.health.running ? Lang.tr("Checking…") : Lang.tr("Re-check")
                     enabled: !page.health.running && page.health.available !== false
                     onClicked: backend.recheckHealth()
@@ -89,7 +99,8 @@ Item {
                     id: updatesTitle
                     width: parent.width
                     title: Lang.tr("Updates")
-                    extra: page.updates.known ? (page.updates.source || "") : Lang.tr("not checked yet")
+                    // "checked now" stünde doppelt neben "geprüft: vor …" oben.
+                    extra: !page.updates.known ? Lang.tr("not checked yet") : page.updates.source === "checked now" ? "" : Lang.out(page.updates.source || "")
                 }
                 RowLayout {
                     anchors.top: updatesTitle.bottom
@@ -124,7 +135,7 @@ Item {
                         elide: Text.ElideNone
                     }
                     PillButton {
-                        kind: "primary"
+                        kind: (page.updates.total || 0) > 0 ? "primary" : "ghost"
                         text: Lang.tr("Run update")
                         enabled: backend.actionRunning === ""
                         onClicked: backend.runUpdate()
@@ -157,7 +168,7 @@ Item {
                         wrapMode: Text.Wrap
                     }
                     Repeater {
-                        model: page.health.checks || []
+                        model: root.sorted(page.health.checks)
                         delegate: Rectangle {
                             required property var modelData
                             width: checks.width
@@ -176,7 +187,7 @@ Item {
                                 x: 32
                                 width: 130
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: parent.modelData.name
+                                text: Lang.out(parent.modelData.name)
                                 font.weight: Font.Bold
                                 font.pixelSize: 13
                             }
@@ -188,7 +199,7 @@ Item {
                                 visible: backend.claudeEnabled && (parent.modelData.status === "WARN" || parent.modelData.status === "FAIL")
                                 text: Lang.tr("Ask Claude")
                                 onClicked: root.askClaude(Lang.tr("scintilla-doctor reports %1: %2. What does it mean and how do I fix it?",
-                                                                  parent.modelData.name, parent.modelData.detail))
+                                                                  Lang.out(parent.modelData.name), Lang.out(parent.modelData.detail)))
                             }
                             OText {
                                 id: detail
@@ -196,7 +207,7 @@ Item {
                                 anchors.right: ask.visible ? ask.left : parent.right
                                 anchors.rightMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: parent.modelData.detail
+                                text: Lang.out(parent.modelData.detail)
                                 color: parent.modelData.status === "OK" || parent.modelData.status === "SKIP" ? Theme.fgMuted : Theme.statusColor(parent.modelData.status)
                                 font.pixelSize: 13
                                 wrapMode: Text.Wrap
@@ -216,7 +227,7 @@ Item {
                     id: cleanTitle
                     width: parent.width
                     title: Lang.tr("Clean up")
-                    extra: (page.health.clean || {}).summary || ""
+                    extra: Lang.out((page.health.clean || {}).summary || "")
                 }
                 Column {
                     id: clean
@@ -234,9 +245,9 @@ Item {
                         delegate: Row {
                             required property var modelData
                             spacing: 14
-                            OText { width: 130; text: parent.modelData.group; font.weight: Font.Bold; font.pixelSize: 13 }
-                            OText { width: 80; text: parent.modelData.size; mono: true; color: Theme.yellow; font.pixelSize: 13 }
-                            OText { width: clean.width - 250; text: parent.modelData.text; color: Theme.fgMuted; font.pixelSize: 13 }
+                            OText { width: 130; text: Lang.out(parent.modelData.group); font.weight: Font.Bold; font.pixelSize: 13 }
+                            OText { width: 80; text: Lang.out(parent.modelData.size); mono: true; color: Theme.yellow; font.pixelSize: 13 }
+                            OText { width: clean.width - 250; text: Lang.out(parent.modelData.text); color: Theme.fgMuted; font.pixelSize: 13 }
                         }
                     }
                 }

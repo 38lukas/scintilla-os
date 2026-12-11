@@ -23,6 +23,15 @@ Item {
 
     Component.onCompleted: term.setPalette(Theme.consolePalette)
 
+    // Tippen ohne Klick: Das Freitextfeld bekommt den Fokus, wenn die Konsole erscheint oder eine Frage kommt
+    // (beim Passwort nimmt ihn das Passwortfeld der Frage-Karte).
+    readonly property string promptKind: term.prompt.kind || ""
+    function focusInput() {
+        if (shown && running && freeText.visible && promptKind !== "password") freeText.forceActiveFocus()
+    }
+    onShownChanged: focusInput()
+    onPromptKindChanged: focusInput()
+
     Timer {
         interval: 1000
         running: view.running && view.visible

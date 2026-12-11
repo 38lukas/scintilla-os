@@ -60,7 +60,7 @@ Rectangle {
                 spacing: 2
                 OText {
                     width: parent.width
-                    text: card.secret ? Lang.tr("Password needed") : Lang.tr(card.prompt.text || "")
+                    text: card.secret ? Lang.tr("Password needed") : Lang.out(card.prompt.text || "")
                     font.pixelSize: 15
                     font.weight: Font.Bold
                     wrapMode: Text.Wrap
@@ -91,7 +91,7 @@ Rectangle {
                     required property var modelData
                     kind: modelData.default ? "primary" : "ghost"
                     text: modelData.key && modelData.label.toLowerCase() !== modelData.key.toLowerCase()
-                          ? Lang.tr(modelData.label) + "  ·  " + modelData.key : Lang.tr(modelData.label)
+                          ? Lang.tr(modelData.label) + "  ·  " + modelData.key : Lang.tr(modelData.label, modelData.arg)
                     onClicked: modelData.action === "claude" ? backend.terminal.askClaude() : backend.terminal.answer(modelData.send)
                 }
             }

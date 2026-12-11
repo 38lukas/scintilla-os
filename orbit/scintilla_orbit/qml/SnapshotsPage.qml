@@ -184,13 +184,13 @@ Item {
                                         spacing: 2
                                         OText {
                                             width: parent.width
-                                            text: entry.modelData.description || (entry.manual ? Lang.tr("Manual snapshot") : Lang.tr("Automatic snapshot"))
+                                            text: Lang.out(entry.modelData.description) || (entry.manual ? Lang.tr("Manual snapshot") : Lang.tr("Automatic snapshot"))
                                             font.pixelSize: 14
                                             font.weight: Font.Bold
                                         }
                                         OText {
                                             width: parent.width
-                                            text: entry.modelData.date
+                                            text: Lang.dateTime(entry.modelData.date)
                                             mono: true
                                             color: Theme.fgDim
                                             font.pixelSize: 12
@@ -204,7 +204,7 @@ Item {
                                         OText {
                                             id: typeText
                                             anchors.centerIn: parent
-                                            text: entry.modelData.important ? Lang.tr("%1 · important", entry.modelData.type) : entry.modelData.type
+                                            text: entry.modelData.important ? Lang.tr("%1 · important", Lang.snapshotType(entry.modelData.type)) : Lang.snapshotType(entry.modelData.type)
                                             color: entry.manual ? Theme.accentBright : Theme.fgMuted
                                             font.pixelSize: 11
                                         }

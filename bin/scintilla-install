@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scintilla OS: startet install.sh aus dem Repo (App "Scintilla Install"), vorher auf Wunsch git pull.
+# Scintilla OS: startet install.sh aus dem Repo, vorher auf Wunsch git pull (Scintilla Orbit ruft ihn auf).
 # Aufruf: scintilla-install [bereich …]
 set -uo pipefail
 
@@ -32,7 +32,7 @@ commits_behind() {
 
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
-# Fenster erst auf Enter schließen, auch bei Fehlern, damit die Meldungen lesbar bleiben.
+# Am Ende auf Enter warten, auch bei Fehlern, damit die Meldungen lesbar bleiben; Scintilla Orbit bestätigt das selbst.
 trap 'ask "Press Enter to close." ""' EXIT
 
 if [[ ! -f "$REPO/install.sh" ]]; then

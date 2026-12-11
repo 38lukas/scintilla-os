@@ -343,8 +343,8 @@ def detect_prompt(line):
     if match:
         default = match["default"].strip()
         return {"kind": "select", "text": match["text"].strip() or line.strip(), "options": [
-            {"key": "", "label": f"Default ({default})" if default else "Default", "default": True, "send": "",
-             "action": "send"}]}
+            {"key": "", "label": "Default (%1)" if default else "Default", "arg": default, "default": True,
+             "send": "", "action": "send"}]}
     match = _KEYS.match(line)
     if match:
         return {"kind": "choice", "text": match["text"].strip() or line.strip(),

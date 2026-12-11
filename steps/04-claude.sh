@@ -1,6 +1,9 @@
 # Scintilla OS, Schritt 5 und 6: Claude-Desktop-App und Claude Code installieren und einbinden (Bereich "claude").
+# Entfernen: sudo pacman -Rns claude-desktop, dann rm -r ~/.local/bin/claude ~/.local/share/claude
+# ~/.local/share/applications/scintilla-claude-code.desktop ~/.local/share/kio/servicemenus/scintilla-claude-code.desktop
+# ~/.config/environment.d/10-scintilla-local-bin.conf und den markierten Block aus ~/.claude/CLAUDE.md löschen.
 
-[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh" >&2; exit 1; }
+[[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh claude" >&2; exit 1; }
 
 # ── Einstellungen ────────────────────────────────────────────────────────────
 
@@ -26,6 +29,10 @@ readonly SERVICE_MENU_MARKER='# managed by scintilla-os'
 readonly CLAUDE_NOTES="$HOME/.claude/CLAUDE.md"
 readonly NOTES_BEGIN='<!-- >>> scintilla-os >>> -->'
 readonly NOTES_END='<!-- <<< scintilla-os <<< -->'
+readonly NOTES_DATE_PREFIX='## System (erkannt am '
+
+CLAUDE_RELOGIN_NEEDED=0
+CLAUDE_SIGN_IN_NEEDED=0
 
 # ── Schritt 5: Claude-Desktop-App installieren ───────────────────────────────
 
@@ -45,6 +52,7 @@ install_claude_code() {
   fi
   installing claude-code
   curl -fsSL "$CODE_INSTALLER_URL" | bash
+  CLAUDE_SIGN_IN_NEEDED=1
 }
 
 # ── Schritt 6.1: Claude überall erreichbar ───────────────────────────────────
@@ -73,6 +81,7 @@ apply_claude_shortcuts() {
       continue
     fi
     kwriteconfig6 --file kglobalshortcutsrc --group services --group "$id" --key _launch "$keys"
+    CLAUDE_RELOGIN_NEEDED=1
     applied "Shortcut $keys: $name"
   done
 }
@@ -116,7 +125,7 @@ $NOTES_BEGIN
 Dieses System ist Scintilla OS: ${PRETTY_NAME}, eingerichtet mit \`install.sh\` aus \`$SCRIPT_DIR\`.
 Antworte kurz und verständlich, auf Deutsch.
 
-## System (erkannt am $(date +%F))
+$NOTES_DATE_PREFIX$(date +%F))
 - Desktop: KDE Plasma ($(plasmashell --version 2>/dev/null || echo unknown version)), ${XDG_SESSION_TYPE:-wayland}
 - CPU: ${cpu:-unknown}
 - RAM: ${ram:-unknown}
@@ -137,19 +146,28 @@ NOTES
 
 # Schreibt den Notiz-Block nach ~/.claude/CLAUDE.md und ersetzt dabei einen alten Block.
 apply_claude_notes() {
+  local block
+  block=$(claude_notes)
   mkdir -p "${CLAUDE_NOTES%/*}"
   touch "$CLAUDE_NOTES"
+  # Ohne die Datumszeile vergleichen, sonst gälte der Block jeden Tag als geändert.
+  if [[ "$(marked_block "$CLAUDE_NOTES" "$NOTES_BEGIN" "$NOTES_END" | grep -vF -- "$NOTES_DATE_PREFIX")" == "$(grep -vF -- "$NOTES_DATE_PREFIX" <<<"$block")" ]]; then
+    installed "Claude Code system notes (~/.claude/CLAUDE.md)"
+    return
+  fi
   remove_marked_block "$CLAUDE_NOTES" "$NOTES_BEGIN" "$NOTES_END" || return 0
   if [[ -n "$(tail -n 1 "$CLAUDE_NOTES")" ]]; then printf '\n' >>"$CLAUDE_NOTES"; fi
-  claude_notes >>"$CLAUDE_NOTES"
+  printf '%s\n' "$block" >>"$CLAUDE_NOTES"
   applied "Claude Code system notes (~/.claude/CLAUDE.md)"
 }
 
-# Nimmt ~/.local/bin in den PATH der Sitzung auf.
+# Nimmt ~/.local/bin in den PATH der Sitzung auf (gilt nach dem nächsten Anmelden).
 apply_local_bin_path() {
+  local before=$COUNT_INSTALLING
   write_if_changed "$CODE_PATH_CONF" "PATH with ~/.local/bin" <<'EOF_PATH'
 PATH=$HOME/.local/bin:${PATH}
 EOF_PATH
+  if ((COUNT_INSTALLING != before)); then CLAUDE_RELOGIN_NEEDED=1; fi
 }
 
 # Bindet Claude ins System ein: PATH, Starter, Tastenkürzel, Dolphin-Menü, Notizen.

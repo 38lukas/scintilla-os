@@ -38,9 +38,16 @@ Optional und standardmäßig aus: Unter „Einstellungen“ schaltet „Claude-C
 - Bei leerem Chat stehen Vorschläge aus dem Zustand da (Journal-Warnung, Nvidia wach, Fehler, Updates). Auf der Seite „Updates & Zustand“ hat jede WARN/FAIL-Zeile einen Knopf „Claude fragen“, der die Frage vorbefüllt.
 - Nicht angemeldet, Limit erreicht, Netzfehler: verständliche Meldung im Chat (aus dem `result`-Ereignis oder stderr).
 
+## Fenster und Tastatur
+
+- Strg+1 … Strg+7 wechselt die Seite (Claude nur mit Addon), F5 lädt die aktuelle Seite neu (Übersicht und „Updates & Zustand“: neue Prüfung), Strg+Q beendet. Enter bestätigt eine Rückfrage nur, wenn sie nichts Gefährliches auslöst.
+- Endet ein Ablauf oder stellt er eine Frage, während das Fenster nicht aktiv ist, meldet sich Orbit in der Kontrollleiste. Das Ende steht außerdem als Hinweis unten rechts, und der Ablauf bleibt in der Seitenleiste mit der Farbe des Ergebnisses stehen, bis seine Seite geöffnet oder dort „Zurück“ gedrückt wurde.
+- Orbit läuft nur einmal: Ein zweiter Start holt das offene Fenster nach vorn (mit `--page` auch auf die Seite) und beendet sich. Der Eintrag im App-Menü hat dafür die Aktionen „Updates & Zustand“, „Gaming“ und „Schnappschüsse“.
+- Die Fenstergröße steht beim Schließen als `"window"` in `settings.json`. Animationen laufen nur im aktiven Fenster; ist es minimiert, fragt Orbit die schnellen Werte nur alle 30 Sekunden ab. Der Gesundheitscheck läuft von selbst neu, wenn sein Ergebnis älter als 30 Minuten ist und kein Ablauf läuft.
+
 ## Sprache
 
-Unter „Einstellungen“ lässt sich die Sprache wählen, Deutsch oder Englisch; sie gilt sofort, ohne Neustart. Ohne gespeicherte Wahl gilt die Systemsprache, sonst Englisch. Die Wahl steht in `~/.config/scintilla-orbit/settings.json`. Die Ausgabe der Scintilla-Skripte (Konsole, Prüfzeilen des Doctors) bleibt Englisch. Die Texte stehen in `scintilla_orbit/i18n.py`: Schlüssel ist der englische Text, ein Test prüft, dass jeder Text der Oberfläche einen deutschen Eintrag hat.
+Unter „Einstellungen“ lässt sich die Sprache wählen, Deutsch oder Englisch; sie gilt sofort, ohne Neustart. Ohne gespeicherte Wahl gilt die Systemsprache, sonst Englisch. Die Wahl steht in `~/.config/scintilla-orbit/settings.json`. Die Rohausgabe der Scintilla-Skripte in der Konsole bleibt Englisch. Wo Orbit daraus eigene Oberfläche macht (Prüfzeilen und Aufräum-Liste des Doctors, Fragen als Karte, bekannte Schnappschuss-Beschreibungen), übersetzt es bekannte Zeilen über die Tabelle `OUTPUT_DE`; unbekannte Zeilen bleiben Englisch. Zahlen, Datum und Einheiten folgen der Sprache. Die Texte stehen in `scintilla_orbit/i18n.py`: Schlüssel ist der englische Text. `tests/test_i18n.py` prüft, dass jeder Text der Oberfläche einen deutschen Eintrag hat und dass in QML und Python kein Text an `tr()` vorbeigeht.
 
 ## Installation
 
@@ -57,7 +64,7 @@ Optionen: `--page overview|install|health|snapshots|gaming|claude|settings` (Sta
 
 Zum Testen ohne Systemänderung: `bin/scintilla-orbit --demo-console` startet statt eines echten Skripts `tests/fixtures/fake-flow.sh` (Farben, Fortschrittszeile, Fragen, Passwort-Prompt wie bei sudo, aber ohne sudo), beantwortet alles automatisch und meldet `Demo console: PASS` oder `FAIL` (Exit-Code 0 oder 1). Mit `--screenshot <pfad>` entsteht das Bild bei der letzten offenen Frage.
 
-Für Bilder der Claude-Seite ohne Anmeldung und ohne Kontingent: `bin/scintilla-orbit --demo-claude --page claude` schaltet das Addon nur für diesen Start ein und spielt statt `claude` die Aufzeichnung `tests/fixtures/claude-conversation.jsonl` ab (mit Werkzeug-Zeile und orbit-run-Karte); mit `--page settings` oder `--page health` zeigt es den Schalter bzw. „Claude fragen“, ohne etwas zu senden.
+Für Bilder der Claude-Seite ohne Anmeldung und ohne Kontingent: `bin/scintilla-orbit --demo-claude --page claude` schaltet das Addon nur für diesen Start ein und spielt statt `claude` die Aufzeichnung `tests/fixtures/claude-conversation.jsonl` ab (mit Werkzeug-Zeile und orbit-run-Karte; auf Englisch `claude-conversation-en.jsonl`); mit `--page settings` oder `--page health` zeigt es den Schalter bzw. „Claude fragen“, ohne etwas zu senden.
 
 Für Bilder der Proton-GE-Karte ohne Netz und ohne den Befehl: `SCINTILLA_ORBIT_PROTON_STATUS=tests/fixtures/proton-update.txt bin/scintilla-orbit --page gaming` liest die Datei statt `scintilla-proton status`; Installieren ruft weiter den echten Befehl auf.
 

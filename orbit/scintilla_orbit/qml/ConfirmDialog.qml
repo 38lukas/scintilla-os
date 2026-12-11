@@ -11,6 +11,12 @@ Popup {
     property bool danger: false
     signal confirmed
 
+    // Schließt die Rückfrage und meldet die Bestätigung.
+    function accept() {
+        close()
+        confirmed()
+    }
+
     anchors.centerIn: Overlay.overlay
     width: 460
     modal: true
@@ -37,6 +43,12 @@ Popup {
 
     contentItem: ColumnLayout {
         spacing: 14
+        // Enter bestätigt nur harmlose Rückfragen; bei danger muss man den Knopf bewusst drücken.
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: dialog.opened && !dialog.danger
+            onActivated: dialog.accept()
+        }
         OText {
             Layout.fillWidth: true
             text: dialog.title
@@ -61,10 +73,7 @@ Popup {
             PillButton {
                 kind: dialog.danger ? "danger" : "primary"
                 text: dialog.confirmText
-                onClicked: {
-                    dialog.close()
-                    dialog.confirmed()
-                }
+                onClicked: dialog.accept()
             }
         }
     }

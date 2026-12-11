@@ -2,7 +2,9 @@
 Type=Application
 Name=Scintilla Orbit
 GenericName=System Dashboard
+GenericName[de]=System-Dashboard
 Comment=Dashboard for Scintilla OS: system, health, updates and snapshots
+Comment[de]=Dashboard für Scintilla OS: System, Zustand, Updates und Schnappschüsse
 Exec=scintilla-orbit
 TryExec=scintilla-orbit
 Icon=scintilla-orbit
@@ -10,3 +12,18 @@ Terminal=false
 Categories=System;Monitor;
 Keywords=scintilla;dashboard;update;snapshot;install;
 StartupWMClass=scintilla-orbit
+Actions=health;gaming;snapshots;
+
+[Desktop Action health]
+Name=Update & Health
+Name[de]=Updates & Zustand
+Exec=scintilla-orbit --page health
+
+[Desktop Action gaming]
+Name=Gaming
+Exec=scintilla-orbit --page gaming
+
+[Desktop Action snapshots]
+Name=Snapshots
+Name[de]=Schnappschüsse
+Exec=scintilla-orbit --page snapshots

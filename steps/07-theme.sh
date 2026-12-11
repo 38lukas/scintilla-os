@@ -67,6 +67,9 @@ readonly FASTFETCH_MARKER='// managed by scintilla-os'
 readonly LOGIN_COLOR_SCHEME_FILE="/usr/share/color-schemes/$THEME_NAME.colors"
 readonly LOGIN_CURSOR_DIR="/usr/share/icons/$THEME_NAME"
 
+THEME_RELOGIN_NEEDED=0
+LOGIN_THEME_CHANGED=0
+
 # ── Hilfsfunktionen ──────────────────────────────────────────────────────────
 
 # Wandelt eine Hex-Farbe in RGB-Zahlen mit Trennzeichen um: '#E2794E' ';' -> '226;121;78'.
@@ -403,7 +406,7 @@ apply_prompt() {
   local block current
   block=$(prompt_block)
   touch "$BASHRC"
-  current=$(B=$PROMPT_BEGIN E=$PROMPT_END awk '$0 == ENVIRON["B"] { on = 1 } on { print } $0 == ENVIRON["E"] { on = 0 }' "$BASHRC")
+  current=$(marked_block "$BASHRC" "$PROMPT_BEGIN" "$PROMPT_END")
   if [[ "$current" == "$block" ]]; then
     installed "Prompt (~/.bashrc)"
     return
@@ -428,13 +431,15 @@ apply_fastfetch() {
 
 # Legt Farbschema und Mauszeiger global ab, damit der Anmeldebildschirm sie übernehmen kann (Wurzelordner nur für Tests).
 install_login_theme_files() {
-  local root=${1:-}
+  local root=${1:-} before=$COUNT_INSTALLING
   color_scheme | install_if_changed "$root$LOGIN_COLOR_SCHEME_FILE" 644 "$THEME_NAME color scheme (login screen)"
+  if ((COUNT_INSTALLING != before)); then LOGIN_THEME_CHANGED=1; fi
   if diff -rq --no-dereference "$CURSOR_SRC" "$root$LOGIN_CURSOR_DIR" &>/dev/null; then
     installed "$THEME_NAME cursor theme (login screen)"
     return
   fi
   installing "$THEME_NAME cursor theme (login screen)"
+  LOGIN_THEME_CHANGED=1
   sudo rm -rf "$root${LOGIN_CURSOR_DIR:?}"
   sudo mkdir -p "$root${LOGIN_CURSOR_DIR%/*}"
   sudo cp -a --no-preserve=ownership "$CURSOR_SRC" "$root$LOGIN_CURSOR_DIR"
@@ -504,8 +509,9 @@ reset_theme() {
 
 # ── Ablauf des Bereichs ──────────────────────────────────────────────────────
 
-# Wendet den Scintilla-Look an.
+# Wendet den Scintilla-Look an und merkt sich, ob sich dabei etwas geändert hat.
 apply_theme() {
+  local before=$((COUNT_INSTALLING + COUNT_APPLIED))
   apply_color_scheme
   apply_fonts
   apply_cursor
@@ -514,4 +520,5 @@ apply_theme() {
   apply_panel
   apply_prompt
   apply_fastfetch
+  if ((COUNT_INSTALLING + COUNT_APPLIED != before)); then THEME_RELOGIN_NEEDED=1; fi
 }

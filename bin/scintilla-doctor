@@ -2,7 +2,7 @@
 # Scintilla OS: Gesundheitscheck des Systems (Arch Linux, KDE Plasma). Ohne --app liest er nur, ohne sudo.
 # Aufruf: scintilla-doctor [--claude | --app]
 #   --claude: Ergebnis an Claude Code übergeben.
-#   --app:    App "Scintilla Doctor": Prüfungen, Updates (scintilla-updates --app), Aufräumen, Claude fragen.
+#   --app:    wie in Scintilla Orbit ("Update & clean up"): Prüfungen, Updates (scintilla-updates --app), Aufräumen, Claude fragen.
 # Exit-Code 1, wenn mindestens eine Prüfung FAIL ergibt.
 set -euo pipefail
 
@@ -571,7 +571,7 @@ if [[ "${1:-}" == --claude ]]; then ask_claude; fi
 app=false
 if [[ "${1:-}" == --app ]]; then
   app=true
-  # Fenster erst auf Enter schließen, auch bei Fehlern, damit die Meldungen lesbar bleiben.
+  # Am Ende auf Enter warten, auch bei Fehlern, damit die Meldungen lesbar bleiben; Scintilla Orbit bestätigt das selbst.
   trap 'ask "Press Enter to close." ""' EXIT
 fi
 

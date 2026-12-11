@@ -111,7 +111,8 @@ class PromptTest(unittest.TestCase):
         self.assertEqual([(o["label"], o["send"]) for o in prompt["options"]], [("Yes", ""), ("No", "n")])
         self.assertEqual(terminal.detect_prompt(":: Proceed with installation? [Y/n] ")["options"][1]["send"], "n")
         select = terminal.detect_prompt("Enter a selection (default=all): ")
-        self.assertEqual((select["kind"], select["options"][0]["label"]), ("select", "Default (all)"))
+        self.assertEqual((select["kind"], select["options"][0]["label"], select["options"][0]["arg"]),
+                         ("select", "Default (%1)", "all"))
 
     def test_paru_input(self):
         self.assertEqual(terminal.detect_prompt("==> ")["kind"], "input")

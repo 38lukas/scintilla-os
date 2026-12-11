@@ -43,7 +43,9 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(result["clean"]["summary"], "2.1GB reclaimable")
         self.assertEqual(result["clean"]["items"][0], {"group": "pacman cache", "size": "1.6GB",
                                                        "text": "old package files (keeps the newest 2 versions)"})
-        self.assertEqual(len(result["clean"]["items"]), 2)
+        self.assertEqual(len(result["clean"]["items"]), 3)
+        self.assertEqual(result["clean"]["items"][2], {"group": "Journal", "size": "",
+                                                       "text": "logs older than 2 weeks (of 1.2GB in total)"})
         self.assertEqual(result["updates"]["total"], 14)
         self.assertEqual(result["updates"]["source"], "last sync 3h ago")
 

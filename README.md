@@ -8,14 +8,14 @@ Die frühere Fassung auf Ubuntu-Basis liegt auf dem Branch `ubuntu`.
 
 ## Installation
 
-1. Arch Linux mit `archinstall` installieren: Profil „Desktop → KDE Plasma“, Netzwerk „NetworkManager“.
+1. Arch Linux mit `archinstall` installieren: Profil „Desktop → KDE Plasma“, Netzwerk „NetworkManager“, Dateisystem btrfs mit den Standard-Subvolumes (`@` als `/`, nötig für `snapshots`), Bootloader GRUB, Swap auf zram. Diese drei richtet `install.sh` nicht selbst ein.
 2. Nach dem ersten Start als normaler Benutzer (nicht mit `sudo`):
 
 ```bash
 git clone https://github.com/38lukas/scintilla-os.git ~/code/scintilla-os && cd ~/code/scintilla-os && bash install.sh
 ```
 
-Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es.
+Das Skript darf mehrfach laufen. Was schon erledigt ist, überspringt es; die Hinweise zum Ab- und Anmelden unter „Result“ kommen nur, wenn sich dafür etwas geändert hat.
 
 Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (`bash install.sh base claude`), sie laufen immer in fester Reihenfolge, die Systemprüfung immer zuerst.
 
@@ -91,7 +91,7 @@ Wieder entfernen: siehe oben in `steps/08-snapshots.sh`, dann `sudo rm /usr/loca
 
 Farbschema, Mauszeiger und Leiste brauchen eine laufende Plasma-Sitzung, sonst überspringt das Skript sie. Fenster-Effekte fasst es nicht an.
 
-`bash install.sh reset-theme` stellt Breeze Dunkel, den Breeze-Mauszeiger und Plasmas Standardschriften wieder her und entfernt die Starter-Kopien, den Prompt-Block, die fastfetch-Dateien und die globalen Kopien von Farbschema und Mauszeiger, jeweils nur, wenn sie von Scintilla OS stammen. Pakete, Pins, die abgelegten Theme-Dateien und der Desktop-Hintergrund bleiben (ändern: Rechtsklick auf den Desktop → „Arbeitsfläche und Hintergrundbild einrichten“). Den Anmeldebildschirm setzt man unter Systemeinstellungen → Anmeldebildschirm → „Auf Standardeinstellungen zurücksetzen“ zurück.
+`bash install.sh reset-theme` stellt Breeze Dunkel, den Breeze-Mauszeiger und Plasmas Standardschriften wieder her und entfernt die Starter-Kopien, den Prompt-Block, die fastfetch-Dateien und die globalen Kopien von Farbschema und Mauszeiger, jeweils nur, wenn sie von Scintilla OS stammen. Pakete, Pins und die abgelegten Theme-Dateien bleiben; den Desktop-Hintergrund fasst Scintilla nie an. Den Anmeldebildschirm setzt man unter Systemeinstellungen → Anmeldebildschirm → „Auf Standardeinstellungen zurücksetzen“ zurück.
 
 ## Proton-GE
 
@@ -113,6 +113,6 @@ Bekannte Fehler:
 
 ## Aufbau
 
-`install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Befehle der Scintilla-Apps, `orbit/` die App Scintilla Orbit (PySide6 und QML). `assets/` und `tools/` enthalten Logo, Icons, Mauszeiger, die fastfetch-Vorlage und die Werkzeuge, mit denen Icons und Mauszeiger erzeugt wurden.
+`install.sh` steuert den Ablauf, `lib/common.sh` enthält gemeinsame Hilfsfunktionen, `steps/` die einzelnen Bereiche, `bin/` die Scintilla-Befehle, `orbit/` die App Scintilla Orbit (PySide6 und QML). `assets/` und `tools/` enthalten Logo, Icons, Mauszeiger, die fastfetch-Vorlage und die Werkzeuge, mit denen Icons und Mauszeiger erzeugt wurden.
 
-Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Entfernen markierter Blöcke, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` samt globalen Dateien für den Anmeldebildschirm (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6` und `fc-list`), `scintilla-proton` und dessen Schritt im Bereich `gaming` (mit Attrappen für `curl`, `sha512sum`, `tar` und `pgrep`, ohne Netz), den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`), `scintilla-power` (mit Attrappen für `powerprofilesctl`, `efibootmgr`, `systemctl` und `systemd-run` und einem eigenen Ordner für `/sys`, `/proc` und `/run`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`) und Scintilla Orbit im Bereich `apps` (alte App-Einträge entfernen, `orbit/install.sh` ausführen). Orbit selbst: `cd orbit && python3 -m unittest discover tests`.
+Tests: `bash tests/run.sh` prüft ohne Systemänderung die Ausgabe-Helfer, die Paketinstallation (mit Attrappen für `pacman` und `sudo`), das Lesen und Entfernen markierter Blöcke, die Claude-Notizen und den Abmelde-Hinweis des Bereichs `claude`, die Helfer des Bereichs `system` (Konfigurationswerte, Hardware-Erkennung, `pacman.conf`) die Nvidia-Starter des Bereichs `gaming`, den Bereich `theme` samt globalen Dateien für den Anmeldebildschirm (mit Attrappen für `kreadconfig6`, `kwriteconfig6`, `plasma-apply-*`, `qdbus6` und `fc-list`), `scintilla-proton` und dessen Schritt im Bereich `gaming` (mit Attrappen für `curl`, `sha512sum`, `tar` und `pgrep`, ohne Netz), den Bereich `snapshots` und `scintilla-snapshot` (mit Attrappen für `snapper`, `btrfs`, `mount`, `findmnt`, `mkinitcpio` und `systemctl`), `scintilla-power` (mit Attrappen für `powerprofilesctl`, `efibootmgr`, `systemctl` und `systemd-run` und einem eigenen Ordner für `/sys`, `/proc` und `/run`) sowie `scintilla-updates`, `scintilla-doctor` und `scintilla-install` (mit Attrappen für alle Systemwerkzeuge, Daten aus `tests/fixtures/`) und Scintilla Orbit im Bereich `apps` (alte App-Einträge entfernen, `orbit/install.sh` ausführen). Orbit selbst: `cd orbit && python3 -m unittest discover tests`.

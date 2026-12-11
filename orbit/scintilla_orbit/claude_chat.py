@@ -203,9 +203,11 @@ class ClaudeChat(QObject):
 
     # ── Demo (--demo-claude) ─────────────────────────────────────────────────
 
-    # Spielt eine aufgezeichnete Unterhaltung Zeile für Zeile ab.
+    # Spielt eine aufgezeichnete Unterhaltung Zeile für Zeile ab; für Englisch die Fassung "<name>-en", wenn es sie gibt.
     def _start_demo(self):
-        self._demo_lines = self._demo.read_text(encoding="utf-8").splitlines()
+        english = self._demo.with_name(f"{self._demo.stem}-en{self._demo.suffix}")
+        demo = english if self._language() == "en" and english.is_file() else self._demo
+        self._demo_lines = demo.read_text(encoding="utf-8").splitlines()
         self._demo_timer.start()
         self.busyChanged.emit()
 

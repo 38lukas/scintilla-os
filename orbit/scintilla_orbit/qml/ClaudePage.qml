@@ -209,7 +209,8 @@ Item {
                     OText {
                         id: contextBody
                         width: parent.width
-                        text: root.contextText || Lang.tr("No data collected yet.")
+                        text: root.contextText ? Lang.tr("Sent to Claude exactly like this, in English.") + "\n\n" + root.contextText
+                                               : Lang.tr("No data collected yet.")
                         mono: true
                         color: Theme.fgMuted
                         font.pixelSize: 11
