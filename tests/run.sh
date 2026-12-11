@@ -120,6 +120,15 @@ test_system() {
   echo 0x038000 >"$pci/a/class"
   check "gpu: Intel display controller found" 0 "$(eval "$load"; has_intel_gpu "$pci"; echo $?)"
 
+  printf 'I: Bus=0011 Vendor=0001 Product=0001\nN: Name="AT Keyboard"\n\nI: Bus=0018 Vendor=04f3 Product=3337\nN: Name="ELAN0A05:01 04F3:3337 Touchpad"\nH: Handlers=event14\n' >"$f"
+  out=$(eval "$load"; kreadconfig6() { :; }; kwriteconfig6() { echo "kwriteconfig6 $*"; }; setup_touchpad "$f")
+  has_line "touchpad: natural scrolling written" "$out" \
+    "kwriteconfig6 --file kcminputrc --group Libinput --group 1267 --group 13111 --group ELAN0A05:01 04F3:3337 Touchpad --key NaturalScroll true"
+  out=$(eval "$load"; kreadconfig6() { echo true; }; kwriteconfig6() { echo "kwriteconfig6 $*"; }; setup_touchpad "$f")
+  has_line "touchpad: already set is reported" "$out" "[Installed]  Touchpad natural scrolling (ELAN0A05:01 04F3:3337 Touchpad)"
+  out=$(eval "$load"; setup_touchpad /dev/null)
+  has_line "touchpad: none found" "$out" "[Info]       No touchpad found, skipping natural scrolling"
+
   printf '#Color\nParallelDownloads = 5\n#[multilib-testing]\n#Include = /etc/pacman.d/mirrorlist\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n' >"$f"
   out=$(eval "$load"; enable_multilib "$f"; tune_pacman "$f"; enable_multilib "$f"; tune_pacman "$f")
   check "pacman.conf: multilib, Color, ParallelDownloads" \

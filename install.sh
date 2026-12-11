@@ -59,6 +59,7 @@ run_area() {
       install_desktop_services
       install_fonts
       enable_btrfs_compression
+      setup_touchpad
       # Läuft auch "snapshots", erzeugt erst dieser Bereich grub.cfg neu, damit es nur einmal passiert.
       selected snapshots || update_grub
       ;;

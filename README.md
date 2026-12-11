@@ -22,7 +22,7 @@ Nur einzelne Bereiche einrichten: `bash install.sh claude`. Mehrere gehen auch (
 ## Bereiche
 
 - `base`: aktualisiert das System, installiert Grundpakete (`curl`, `git`, `base-devel`, `konsole`, Dateimanager `dolphin`) und den AUR-Helfer `paru`.
-- `system`: Kernel und Treiber für den Laptop: `linux-zen`, Microcode und Firmware, Intel- und Nvidia-Grafik (`nvidia-open-dkms`), Scheduler `scx_lavd`, multilib, schnelle Spiegelserver, Windows im GRUB-Menü, Bluetooth, Energieprofile und Schriften. Danach neu starten.
+- `system`: Kernel und Treiber für den Laptop: `linux-zen`, Microcode und Firmware, Intel- und Nvidia-Grafik (`nvidia-open-dkms`), Scheduler `scx_lavd`, multilib, schnelle Spiegelserver, Windows im GRUB-Menü, Bluetooth, Energieprofile, Schriften und natürliches Scrollen auf dem Touchpad. Danach neu starten.
 - `snapshots`: Schnappschüsse von `/` mit Snapper, vor jedem Paket-Update und im GRUB-Menü startbar (siehe unten). Braucht btrfs mit dem Subvolume `@` als `/`, sonst überspringt sich der Bereich.
 - `debloat`: entfernt Überflüssiges (derzeit `discover`). Zurückholen: `sudo pacman -S <paket>`.
 - `claude`: Claude-Desktop-App (AUR-Paket `claude-desktop`) und Claude Code (`claude` im Terminal), Tastenkürzel, Eintrag im Dateimanager Dolphin und eine Systemnotiz in `~/.claude/CLAUDE.md`.

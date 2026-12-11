@@ -34,6 +34,10 @@ readonly DESKTOP_UNITS=(bluetooth.service power-profiles-daemon.service)
 
 readonly FONT_PACKAGES=(noto-fonts noto-fonts-emoji noto-fonts-cjk)
 
+# Natürliches Scrollen auf dem Touchpad (Inhalt folgt den Fingern, wie unter Windows).
+readonly TOUCHPAD_NATURAL_SCROLL=true
+readonly INPUT_DEVICES=/proc/bus/input/devices
+
 GRUB_CHANGED=0
 SYSTEM_REBOOT_NEEDED=0
 
@@ -234,7 +238,37 @@ enable_btrfs_compression() {
   applied "btrfs compression (zstd:1, new files only)"
 }
 
-# ── Schritt 3.13: GRUB-Menü neu erzeugen ─────────────────────────────────────
+# ── Schritt 3.13: Touchpad einstellen ────────────────────────────────────────
+
+# Gibt die Touchpads als "Vendor|Product|Name" aus (Kennungen hexadezimal, wie im Kernel).
+list_touchpads() {
+  awk 'BEGIN { RS = "" } /N: Name="[^"]*[Tt]ouch[Pp]ad/ {
+    match($0, /Vendor=[0-9a-fA-F]+/); v = substr($0, RSTART + 7, RLENGTH - 7)
+    match($0, /Product=[0-9a-fA-F]+/); p = substr($0, RSTART + 8, RLENGTH - 8)
+    match($0, /N: Name="[^"]*"/); n = substr($0, RSTART + 9, RLENGTH - 10)
+    print v "|" p "|" n
+  }' "$1"
+}
+
+# Schaltet natürliches Scrollen für alle Touchpads in den KDE-Eingabeeinstellungen ein.
+setup_touchpad() {
+  local devices=${1:-$INPUT_DEVICES} vendor product name found=0
+  local -a group
+  while IFS='|' read -r vendor product name; do
+    found=1
+    # KWin führt Geräte unter Vendor und Product als Dezimalzahl.
+    group=(--file kcminputrc --group Libinput --group "$((16#$vendor))" --group "$((16#$product))" --group "$name")
+    if [[ "$(kreadconfig6 "${group[@]}" --key NaturalScroll)" == "$TOUCHPAD_NATURAL_SCROLL" ]]; then
+      installed "Touchpad natural scrolling ($name)"
+      continue
+    fi
+    kwriteconfig6 "${group[@]}" --key NaturalScroll "$TOUCHPAD_NATURAL_SCROLL"
+    applied "Touchpad natural scrolling ($name, after the next login)"
+  done < <(list_touchpads "$devices")
+  ((found)) || log "No touchpad found, skipping natural scrolling"
+}
+
+# ── Schritt 3.14: GRUB-Menü neu erzeugen ─────────────────────────────────────
 
 # Erzeugt grub.cfg neu, wenn sich etwas geändert hat.
 update_grub() {
