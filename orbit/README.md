@@ -1,5 +1,7 @@
 # Scintilla Orbit
 
+Teil von Scintilla OS (Ordner `orbit/`); installiert wird es mit `bash install.sh apps` aus dem Hauptordner.
+
 Dashboard für Scintilla OS (Arch Linux mit KDE Plasma): System, Nvidia-Karte, Gesundheitscheck, Updates und Schnappschüsse auf einen Blick, dazu Leistungsmodi mit Gaming-Check, „Mit Windows neu starten“ und die Scintilla-Abläufe Install, Update und Snapshot. Oberfläche auf Deutsch oder Englisch. Dunkler, warmer Hintergrund mit aufsteigenden Funken, Glas-Karten, orangener Akzent.
 
 Die Übersicht liest nur. Die drei Abläufe Install (`scintilla-install [bereich …]`, auch `reset-theme`), Update (`scintilla-doctor --app`) und Snapshot (`scintilla-snapshot create|restore`) laufen direkt in der App, ohne eigenes Konsole-Fenster, danach lädt das Dashboard neu.

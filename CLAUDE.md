@@ -1,6 +1,6 @@
 # Scintilla OS – Arbeitsregeln
 
-Scintilla OS ist Lukas' eigene, bloatfreie Linux-Distribution: Arch Linux mit KDE Plasma als Basis, darauf ein Einrichtungs-Skript für Gaming (Nvidia, Steam, Proton) und eine möglichst tiefe Claude-Integration. Stack: Bash-Skripte, pacman und paru (AUR), KDE-Einstellungen über `kwriteconfig6`. Doku: `README.md`. Planung und Entscheidungen: memex `Projekte/Scintilla OS/`.
+Scintilla OS ist Lukas' eigene, bloatfreie Linux-Distribution: Arch Linux mit KDE Plasma als Basis, darauf ein Einrichtungs-Skript für Gaming (Nvidia, Steam, Proton) und eine möglichst tiefe Claude-Integration. Stack: Bash-Skripte, pacman und paru (AUR), KDE-Einstellungen über `kwriteconfig6`; die App Scintilla Orbit in `orbit/` ist Python mit PySide6 und QML. Doku: `README.md`. Planung und Entscheidungen: memex `Projekte/Scintilla OS/`.
 
 Die alte Ubuntu-26.04/GNOME-Fassung liegt auf dem Branch `ubuntu`.
 
@@ -34,5 +34,5 @@ Committen und pushen, wenn Lukas es sagt. Conventional Commits, Englisch, höchs
 
 ## Befehle
 - Syntax-Prüfung: `validate`-Skill, eine Zeile pro Prüfung.
-- Tests ohne Systemänderung: `bash tests/run.sh`
+- Tests ohne Systemänderung: `bash tests/run.sh`; Orbit: `cd orbit && python3 -m unittest discover tests`
 - Installieren (nur auf Arch mit KDE Plasma, als normaler Benutzer): `bash install.sh`, einzelne Bereiche: `bash install.sh <bereich>`

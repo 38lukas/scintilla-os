@@ -25,10 +25,9 @@ readonly SCINTILLA_COMMANDS=(scintilla-doctor scintilla-updates scintilla-instal
 
 readonly SCINTILLA_BIN_DIR=/usr/local/bin
 
-# Scintilla Orbit (eigenes Repo) ersetzt die alten App-Einträge; die Befehle oben ruft es auf.
+# Scintilla Orbit (Ordner orbit/) ersetzt die alten App-Einträge; die Befehle oben ruft es auf.
 readonly ORBIT_PACKAGES=(pyside6 python-psutil)
-readonly ORBIT_REPO_URL=https://github.com/38lukas/scintilla-orbit.git
-readonly ORBIT_DIR="$HOME/code/scintilla-orbit"
+readonly ORBIT_DIR="$SCRIPT_DIR/orbit"
 # ~/.local/bin liegt nicht immer im PATH, daher ein kleiner Starter in /usr/local/bin.
 readonly ORBIT_WRAPPER='#!/bin/sh
 # Scintilla OS: startet Scintilla Orbit des jeweiligen Benutzers (installiert von bash install.sh apps).
@@ -150,40 +149,6 @@ remove_old_scintilla_launchers() {
 
 # ── Schritt 7.3: Scintilla Orbit ─────────────────────────────────────────────
 
-# Klont Scintilla Orbit oder holt neue Commits, wenn der Arbeitsbaum sauber ist; ohne Netz nur ein Hinweis.
-sync_orbit_repo() {
-  local before after
-  if [[ ! -d "$ORBIT_DIR/.git" ]]; then
-    if [[ -e "$ORBIT_DIR" ]]; then
-      log "Not cloning Scintilla Orbit: $ORBIT_DIR exists but is no git repository"
-      return
-    fi
-    installing "Scintilla Orbit ($ORBIT_DIR)"
-    mkdir -p "${ORBIT_DIR%/*}"
-    git clone -q "$ORBIT_REPO_URL" "$ORBIT_DIR" || log "Could not clone $ORBIT_REPO_URL (offline?). Run again later: bash install.sh apps"
-    return
-  fi
-  if [[ -n "$(git -C "$ORBIT_DIR" status --porcelain 2>/dev/null)" ]]; then
-    log "Not updating Scintilla Orbit: $ORBIT_DIR has uncommitted changes"
-    return
-  fi
-  if ! git -C "$ORBIT_DIR" rev-parse --abbrev-ref '@{u}' &>/dev/null; then
-    log "Not updating Scintilla Orbit: the branch in $ORBIT_DIR has no upstream"
-    return
-  fi
-  before=$(git -C "$ORBIT_DIR" rev-parse HEAD)
-  if ! git -C "$ORBIT_DIR" pull -q --ff-only; then
-    log "Could not update Scintilla Orbit (offline, or the branch has diverged). Using the local copy."
-    return
-  fi
-  after=$(git -C "$ORBIT_DIR" rev-parse HEAD)
-  if [[ "$before" == "$after" ]]; then
-    installed "Scintilla Orbit" "repository up to date"
-  else
-    applied "Updated Scintilla Orbit (${before:0:7} -> ${after:0:7})"
-  fi
-}
-
 # Führt install.sh von Scintilla Orbit aus und gibt seine Zeilen im Stil dieses Installers aus.
 run_orbit_install() {
   local out status=0 line tag text
@@ -210,10 +175,9 @@ run_orbit_install() {
   ((status == 0)) || log "Scintilla Orbit was not installed (see above). Fix it, then run: bash install.sh apps"
 }
 
-# Installiert Scintilla Orbit aus seinem Repo und den Befehl scintilla-orbit in /usr/local/bin.
+# Installiert Scintilla Orbit aus orbit/ und den Befehl scintilla-orbit in /usr/local/bin.
 install_orbit() {
   install_packages "${ORBIT_PACKAGES[@]}"
-  sync_orbit_repo
   run_orbit_install
   install_if_changed "$SCINTILLA_BIN_DIR/scintilla-orbit" 755 scintilla-orbit <<<"$ORBIT_WRAPPER"
 }

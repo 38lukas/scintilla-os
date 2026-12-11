@@ -418,20 +418,20 @@ test_scintilla_apps() {
   has_line "apps: repository path filled in" "$(<"$TMP/apps-scintilla-install")" "readonly REPO=\"$ROOT\""
 }
 
-# Führt eine Funktion des Bereichs "apps" mit Attrappen für git aus (Funktion; Umgebung steuert git).
+# Führt eine Funktion des Bereichs "apps" aus (Funktion; APPS_SCRIPT_DIR ersetzt den Repo-Ordner).
 run_apps_step() {
   (
-    HOME="$TMP/orbit-home" SCRIPT_DIR=$ROOT PATH="$TMP/orbit-bin:$PATH"
+    HOME="$TMP/orbit-home" SCRIPT_DIR=${APPS_SCRIPT_DIR:-$ROOT} PATH="$TMP/orbit-bin:$PATH"
     . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"
     install_if_changed() { cat >"$TMP/apps-$3"; }
     "$1"
   ) 2>&1
 }
 
-# Testet das Entfernen der alten App-Einträge und Klonen, Aktualisieren und Installieren von Scintilla Orbit.
+# Testet das Entfernen der alten App-Einträge und das Installieren von Scintilla Orbit aus orbit/.
 test_orbit() {
   local home="$TMP/orbit-home" apps icons orbit out
-  apps="$home/.local/share/applications" icons="$home/.local/share/icons/hicolor/scalable/apps" orbit="$home/code/scintilla-orbit"
+  apps="$home/.local/share/applications" icons="$home/.local/share/icons/hicolor/scalable/apps" orbit="$TMP/orbit-root/orbit"
   mkdir -p "$apps" "$icons"
   printf '[Desktop Entry]\nExec=konsole -e /usr/local/bin/scintilla-doctor --app\n' >"$apps/scintilla-doctor.desktop"
   printf '[Desktop Entry]\nExec=my-own-install\n' >"$apps/scintilla-install.desktop"
@@ -445,41 +445,11 @@ test_orbit() {
   rm "$apps/scintilla-install.desktop"
   check "orbit: second run removes nothing" "" "$(run_apps_step remove_old_scintilla_launchers)"
 
-  stub "$TMP/orbit-bin" git <<'GIT'
-#!/bin/sh
-echo "$*" >>"$GIT_LOG"
-case "$*" in
-  "clone "*) [ -z "$GIT_OFFLINE" ] || exit 128; mkdir -p "$4/.git" ;;
-  *"status --porcelain"*) printf '%s' "$GIT_DIRTY" ;;
-  *"rev-parse --abbrev-ref"*) [ -z "$GIT_NO_UPSTREAM" ] ;;
-  *"rev-parse HEAD"*) cat "$GIT_HEAD" ;;
-  *" pull "*) [ -z "$GIT_OFFLINE" ] || exit 1; echo bbbbbbbbbb >"$GIT_HEAD" ;;
-esac
-GIT
-  export GIT_LOG="$TMP/git-log" GIT_HEAD="$TMP/git-head" GIT_DIRTY='' GIT_NO_UPSTREAM='' GIT_OFFLINE=1
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: offline clone only warns" "$out" "[Info]       Could not clone https://github.com/38lukas/scintilla-orbit.git (offline?). Run again later: bash install.sh apps"
-  GIT_OFFLINE=''
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: clones when missing" "$(<"$GIT_LOG")" "clone -q https://github.com/38lukas/scintilla-orbit.git $orbit"
-  check "orbit: clone created the repository" 0 "$([[ -d "$orbit/.git" ]]; echo $?)"
-  echo aaaaaaaaaa >"$GIT_HEAD"; : >"$GIT_LOG"
-  GIT_DIRTY=' M x' GIT_OFFLINE=1
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: dirty tree is not pulled" "$out" "[Info]       Not updating Scintilla Orbit: $orbit has uncommitted changes"
-  GIT_DIRTY='' GIT_NO_UPSTREAM=1
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: no upstream is not pulled" "$out" "[Info]       Not updating Scintilla Orbit: the branch in $orbit has no upstream"
-  check "orbit: nothing pulled so far" "" "$(grep ' pull ' "$GIT_LOG")"
-  GIT_NO_UPSTREAM=''
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: offline pull only warns" "$out" "[Info]       Could not update Scintilla Orbit (offline, or the branch has diverged). Using the local copy."
-  GIT_OFFLINE=''
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: pulls new commits" "$out" "[Applied]    Updated Scintilla Orbit (aaaaaaa -> bbbbbbb)"
-  out=$(run_apps_step sync_orbit_repo)
-  has_line "orbit: up to date" "$out" "[Installed]  Scintilla Orbit (repository up to date)"
+  check "orbit: uses the folder in this repository" "$ROOT/orbit" "$(SCRIPT_DIR=$ROOT; . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"; echo "$ORBIT_DIR")"
+  check "orbit: folder has its installer" 0 "$([[ -f "$ROOT/orbit/install.sh" ]]; echo $?)"
 
+  mkdir -p "$orbit"
+  export APPS_SCRIPT_DIR="$TMP/orbit-root"
   printf '%s\n' 'printf "── Scintilla Orbit ──\n[Installed]  Icon\n[Unchanged]  App menu entry\n[Info]       $HOME/.local/bin is not in PATH; x\n[Info]       psutil is missing\n[Done]       Start it\n"' >"$orbit/install.sh"
   out=$(run_apps_step run_orbit_install)
   check "orbit: install.sh output in installer style" \
@@ -489,13 +459,13 @@ GIT
   out=$(run_apps_step run_orbit_install)
   has_line "orbit: failed install.sh only warns" "$out" "[Info]       Scintilla Orbit was not installed (see above). Fix it, then run: bash install.sh apps"
   has_line "orbit: install.sh error shown" "$out" "[Info]       Scintilla Orbit: PySide6 is missing"
-  unset GIT_LOG GIT_HEAD GIT_DIRTY GIT_NO_UPSTREAM GIT_OFFLINE
+  unset APPS_SCRIPT_DIR
 
   (
     HOME=$home SCRIPT_DIR=$ROOT
     . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"
     install_if_changed() { cat >"$TMP/apps-$3"; }
-    install_packages() { :; }; sync_orbit_repo() { :; }; run_orbit_install() { :; }
+    install_packages() { :; }; run_orbit_install() { :; }
     install_orbit
   )
   has_line "orbit: command starts the user's launcher" "$(<"$TMP/apps-scintilla-orbit")" 'exec "$HOME/.local/bin/scintilla-orbit" "$@"'
