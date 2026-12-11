@@ -785,6 +785,137 @@ test_snapshots() {
   check "snapshots: command installed unchanged" 0 "$(cmp "$ROOT/bin/scintilla-snapshot" "$TMP/snap-installed"; echo $?)"
 }
 
+# ── Schritt 10: Leistungsmodus scintilla-power ───────────────────────────────
+
+# Legt Attrappen und einen Wurzelordner mit /sys und /proc für scintilla-power an.
+power_root() {
+  local dir="$TMP/power" bin="$TMP/power/bin" sys="$TMP/power/sys" cpu pci
+  rm -rf "$dir"
+  for cpu in 0 1; do
+    mkdir -p "$sys/sys/devices/system/cpu/cpu$cpu/cpufreq"
+    echo balance_performance >"$sys/sys/devices/system/cpu/cpu$cpu/cpufreq/energy_performance_preference"
+  done
+  # 01:00.0 und 01:00.1 gehören zur Nvidia-Karte, 00:02.0 ist die Intel-Grafik.
+  for pci in 0000:00:02.0=0x8086=0x030000 0000:01:00.0=0x10de=0x030000 0000:01:00.1=0x10de=0x040300; do
+    IFS='=' read -r cpu vendor class <<<"$pci"
+    mkdir -p "$sys/sys/bus/pci/devices/$cpu/power"
+    echo "$vendor" >"$sys/sys/bus/pci/devices/$cpu/vendor"
+    echo "$class" >"$sys/sys/bus/pci/devices/$cpu/class"
+    echo auto >"$sys/sys/bus/pci/devices/$cpu/power/control"
+    echo suspended >"$sys/sys/bus/pci/devices/$cpu/power/runtime_status"
+  done
+  mkdir -p "$sys/sys/kernel/mm/transparent_hugepage" "$sys/sys/kernel/sched_ext/root" "$sys/proc/sys/kernel" "$sys/proc/sys/vm" "$sys/etc/default" "$sys/run"
+  echo '[always] madvise never' >"$sys/sys/kernel/mm/transparent_hugepage/enabled"
+  echo lavd_1.1.5 >"$sys/sys/kernel/sched_ext/root/ops"
+  echo 1 >"$sys/proc/sys/kernel/split_lock_mitigate"
+  echo 1048576 >"$sys/proc/sys/vm/max_map_count"
+  echo 60 >"$sys/proc/sys/vm/swappiness"
+  printf 'SCX_SCHEDULER=scx_lavd\n# SCX_FLAGS=x\n' >"$sys/etc/default/scx"
+  echo balanced >"$dir/profile"
+  stub "$bin" id <<<$'#!/bin/sh\necho "${POWER_UID:-0}"'
+  stub "$bin" sleep <<<$'#!/bin/sh\n:'
+  stub "$bin" powerprofilesctl <<<"#!/bin/sh"$'\n'"case \$1 in get) cat \"$dir/profile\" ;; set) echo \"powerprofilesctl \$*\" >>\"$dir/calls\"; echo \"\$2\" >\"$dir/profile\" ;; esac"
+  stub "$bin" systemctl <<<"#!/bin/sh"$'\n'"echo \"systemctl \$*\" >>\"$dir/calls\""
+  # Die echte Unit hält das Profil "performance", die Attrappe setzt es gleich.
+  stub "$bin" systemd-run <<<"#!/bin/sh"$'\n'"echo \"systemd-run \$*\" >>\"$dir/calls\""$'\n'"echo performance >\"$dir/profile\""
+  stub "$bin" efibootmgr <<<"#!/bin/sh"$'\n'"if [ \$# -gt 0 ]; then echo \"efibootmgr \$*\" >>\"$dir/calls\"; exit 0; fi"$'\n'"cat \"$dir/efi\""
+  printf 'BootCurrent: 0004\nBootOrder: 0004,0003,0000\nBoot0003* Arch Linux\tHD(1,GPT)/\\EFI\\Linux\\arch-linux.efi\nBoot001A* Windows Boot Manager\tHD(1,GPT)/\\EFI\\Microsoft\\Boot\\bootmgfw.efi\nBoot0004* GRUB\tHD(1,GPT)/\\EFI\\GRUB\\grubx64.efi\n' >"$dir/efi"
+  sed "s|^readonly SYSROOT=.*|readonly SYSROOT=$sys|; s|^readonly SAFE_PATH=.*|readonly SAFE_PATH=$bin:/usr/bin|" "$ROOT/bin/scintilla-power" >"$dir/scintilla-power"
+  grep -q "^readonly SYSROOT=$sys\$" "$dir/scintilla-power" && grep -q "^readonly SAFE_PATH=$bin:" "$dir/scintilla-power" ||
+    { echo "FAILED  power: could not prepare the helper copy"; failed=1; return 1; }
+}
+
+# Startet die vorbereitete Kopie von scintilla-power.
+run_power() { "$BASH" "$TMP/power/scintilla-power" "$@" 2>&1; }
+
+# Gibt die veränderlichen Werte des Wurzelordners in einer Zeile aus.
+power_values() {
+  local sys="$TMP/power/sys"
+  printf '%s|' "$(<"$sys/proc/sys/kernel/split_lock_mitigate")" "$(<"$sys/proc/sys/vm/max_map_count")" "$(<"$sys/proc/sys/vm/swappiness")" \
+    "$(<"$sys/sys/kernel/mm/transparent_hugepage/enabled")" "$(<"$sys/sys/bus/pci/devices/0000:01:00.0/power/control")" \
+    "$(<"$sys/sys/bus/pci/devices/0000:01:00.1/power/control")" "$(<"$sys/sys/bus/pci/devices/0000:00:02.0/power/control")" \
+    "$(<"$sys/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference")" "$(<"$sys/sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference")"
+}
+
+# Testet scintilla-power: Status, Moduswechsel, Sichern und Wiederherstellen, Neustart nach Windows, falsche Argumente.
+test_power() {
+  local dir="$TMP/power" sys="$TMP/power/sys" out dropin
+  dropin="$sys/run/systemd/system/scx.service.d/scintilla-power.conf"
+  power_root || return
+  check "power: status" "mode=balanced|gaming=no|ppd=balanced|epp=balance_performance|scx=lavd_1.1.5|scx_flags=|nvidia_pm=auto|nvidia_status=suspended|" \
+    "$(run_power status | tr '\n' '|')"
+  check "power: status needs no root" "mode=balanced" "$(POWER_UID=1000 run_power status | head -n 1)"
+
+  out=$(run_power set power-saver)
+  check "power: power-saver" "0 [Info]  Mode: power-saver|power|power|powerprofilesctl set power-saver|" \
+    "$? $out|$(power_values | cut -d'|' -f8,9)|$(tr '\n' '|' <"$dir/calls")"
+  check "power: plain modes save nothing" 1 "$([[ -e "$sys/run/scintilla-power" ]]; echo $?)"
+
+  # Der Kernel zeigt THP als Liste mit Klammern; die Attrappe behält, was geschrieben wurde.
+  : >"$dir/calls"
+  out=$(run_power set gaming)
+  check "power: gaming exits cleanly" "0 [Info]  Mode: gaming" "$? $out"
+  check "power: gaming values" "0|2147483642|10|madvise|on|on|auto|performance|performance|" "$(power_values)"
+  check "power: gaming saves the old values" "1|1048576|60|always|auto|auto|" \
+    "$(cd "$sys/run/scintilla-power" && cat sysctl.kernel.split_lock_mitigate sysctl.vm.max_map_count sysctl.vm.swappiness thp pci.0000:01:00.0 pci.0000:01:00.1 | tr '\n' '|')"
+  check "power: Intel GPU is not saved" 1 "$([[ -e "$sys/run/scintilla-power/pci.0000:00:02.0" ]]; echo $?)"
+  has_line "power: scheduler drop-in" "$(<"$dropin")" "Environment=SCX_FLAGS_OVERRIDE=--performance"
+  check "power: gaming calls" \
+    "systemctl daemon-reload|systemctl is-active --quiet scx.service|systemctl restart scx.service|systemctl stop scintilla-power-gaming.service|powerprofilesctl set balanced|systemd-run --quiet --collect --unit=scintilla-power-gaming.service --description=Scintilla gaming mode: hold the performance profile powerprofilesctl launch -p performance -r Scintilla gaming mode -i scintilla-power sleep infinity|" \
+    "$(tr '\n' '|' <"$dir/calls")"
+  check "power: gaming status" "mode=gaming|gaming=yes|ppd=performance|epp=performance|scx=lavd_1.1.5|scx_flags=--performance|nvidia_pm=on|" \
+    "$(run_power status | head -n 7 | tr '\n' '|')"
+
+  # Zweiter Aufruf: Die gesicherten alten Werte bleiben, der Scheduler startet nicht noch einmal neu.
+  : >"$dir/calls"
+  run_power set gaming >/dev/null
+  check "power: second gaming run keeps the saved values" "1|60|always|auto|" \
+    "$(cd "$sys/run/scintilla-power" && cat sysctl.kernel.split_lock_mitigate sysctl.vm.swappiness thp pci.0000:01:00.0 | tr '\n' '|')"
+  check "power: second gaming run does not restart the scheduler" "" "$(grep scx.service "$dir/calls")"
+
+  : >"$dir/calls"
+  out=$(run_power set balanced)
+  check "power: leaving gaming restores the values" "0 1|1048576|60|always|auto|auto|auto|balance_performance|balance_performance|" "$? $(power_values)"
+  check "power: leaving gaming removes drop-in and state" "" "$(ls "$dropin" "$sys/run/scintilla-power" 2>/dev/null)"
+  check "power: leaving gaming calls" \
+    "systemctl daemon-reload|systemctl is-active --quiet scx.service|systemctl restart scx.service|systemctl stop scintilla-power-gaming.service|powerprofilesctl set balanced|" \
+    "$(tr '\n' '|' <"$dir/calls")"
+  check "power: status after gaming" "mode=balanced|gaming=no|" "$(run_power status | head -n 2 | tr '\n' '|')"
+
+  : >"$dir/calls"
+  out=$(run_power reboot-windows)
+  check "power: reboot-windows finds the entry by label" "0 efibootmgr --bootnext 001A|systemctl reboot|" "$? $(tr '\n' '|' <"$dir/calls")"
+  has_line "power: reboot-windows says what happens" "$out" "[Info]  Next boot: Windows Boot Manager (Boot001A), once. Rebooting."
+  : >"$dir/calls"
+  sed -i '/Windows Boot Manager/d' "$dir/efi"
+  out=$(run_power reboot-windows)
+  check "power: no Windows entry, no reboot" "1 [Error] No boot entry 'Windows Boot Manager' found. Not rebooting.|" "$? $out|$(<"$dir/calls")"
+
+  out=$(POWER_UID=1000 run_power set gaming)
+  check "power: set needs root" "1 [Error] This needs root. Run: pkexec /usr/local/bin/scintilla-power set gaming" "$? $out"
+  out=$(POWER_UID=1000 run_power reboot-windows)
+  check "power: reboot-windows needs root" 1 "$?"
+  for out in "" "set" "set turbo" "set gaming extra" "set balanced;reboot" "status x" "reboot-windows now" "--help"; do
+    # shellcheck disable=SC2086
+    run_power $out >/dev/null
+    check "power: rejects '$out'" 1 "$?"
+  done
+  check "power: wrong arguments change nothing" "" "$(<"$dir/calls")"
+
+  out=$(
+    SCRIPT_DIR=$ROOT
+    . "$ROOT/lib/common.sh"; . "$ROOT/steps/05-apps.sh"
+    install_if_changed() { echo "$1 $2"; cat >"$TMP/apps-${1##*/}"; }
+    install_power_helper
+  )
+  check "power: helper and polkit action installed" \
+    "/usr/local/bin/scintilla-power 755|/usr/share/polkit-1/actions/org.scintilla.power.policy 644|" "$(tr '\n' '|' <<<"$out")"
+  check "power: helper installed unchanged" 0 "$(cmp -s "$ROOT/bin/scintilla-power" "$TMP/apps-scintilla-power"; echo $?)"
+  has_line "power: polkit action points at the helper" "$(<"$TMP/apps-org.scintilla.power.policy")" \
+    '    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/scintilla-power</annotate>'
+  has_line "power: active local user needs no password" "$(<"$TMP/apps-org.scintilla.power.policy")" "      <allow_active>yes</allow_active>"
+}
+
 # ── Ablauf ───────────────────────────────────────────────────────────────────
 
 test_marked_block
@@ -798,3 +929,4 @@ test_orbit
 test_theme
 test_snapshots
 exit "$failed"
+test_power

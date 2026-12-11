@@ -1,0 +1,295 @@
+#!/bin/bash
+# Scintilla OS: Leistungsmodus umschalten und einmalig Windows starten (Scintilla Orbit ruft ihn über pkexec auf).
+# Aufruf: scintilla-power status | set power-saver|balanced|performance|gaming | reboot-windows
+#   status:         liest nur, ohne root; gibt key=value-Zeilen aus.
+#   set:            braucht root. "gaming" gilt nur bis zum Neustart: Die alten Werte liegen in /run/scintilla-power.
+#   reboot-windows: braucht root. Startet einmalig Windows (efibootmgr --bootnext), GRUB bleibt unverändert.
+# In /etc schreibt er nichts.
+# Wieder entfernen: sudo rm /usr/local/bin/scintilla-power /usr/share/polkit-1/actions/org.scintilla.power.policy
+set -euo pipefail
+
+# ── Einstellungen ────────────────────────────────────────────────────────────
+
+# Fester Suchpfad, weil der Befehl als root läuft; die Tests setzen hier ihre Attrappen davor.
+readonly SAFE_PATH=/usr/bin
+export PATH=$SAFE_PATH
+
+readonly MODES=(power-saver balanced performance gaming)
+readonly WINDOWS_LABEL="Windows Boot Manager"
+readonly NVIDIA_VENDOR=0x10de
+
+# Werte des Gaming-Modus (Datei unter /proc/sys = Wert).
+readonly GAMING_SYSCTLS=(kernel/split_lock_mitigate=0 vm/max_map_count=2147483642 vm/swappiness=10)
+readonly GAMING_THP=madvise
+readonly GAMING_SCX_FLAGS=--performance
+readonly SCX_UNIT=scx.service
+# Hält das Profil "performance" nur, solange diese Unit läuft: power-profiles-daemon merkt sich
+# gesetzte Profile über den Neustart, gehaltene nicht.
+readonly HOLD_UNIT=scintilla-power-gaming.service
+readonly HOLD_WAIT_TENTHS=20
+
+# Leer auf dem echten System; die Tests setzen hier ihren Ordner mit Attrappen ein.
+readonly SYSROOT=""
+readonly CPU_DIR=$SYSROOT/sys/devices/system/cpu
+readonly PCI_DIR=$SYSROOT/sys/bus/pci/devices
+readonly THP_FILE=$SYSROOT/sys/kernel/mm/transparent_hugepage/enabled
+readonly SCHED_EXT_OPS=$SYSROOT/sys/kernel/sched_ext/root/ops
+readonly PROC_SYS_DIR=$SYSROOT/proc/sys
+readonly SCX_DEFAULTS=$SYSROOT/etc/default/scx
+readonly STATE_DIR=$SYSROOT/run/scintilla-power
+readonly GAMING_MARKER=$STATE_DIR/gaming
+readonly SCX_DROPIN_DIR=$SYSROOT/run/systemd/system/$SCX_UNIT.d
+readonly SCX_DROPIN=$SCX_DROPIN_DIR/scintilla-power.conf
+readonly SCX_DROPIN_CONF="# Scintilla OS: Gaming-Modus (scintilla-power), nach dem Neustart weg.
+[Service]
+Environment=SCX_FLAGS_OVERRIDE=$GAMING_SCX_FLAGS"
+
+# Englische Ausgabe der Werkzeuge, damit das Auslesen unabhängig von der Systemsprache klappt.
+export LC_ALL=C
+
+# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+
+# Statusmeldung: [Info] Text
+log() { printf '[Info]  %s\n' "$*"; }
+
+# Gibt eine Fehlermeldung aus und bricht ab.
+fail() { printf '[Error] %s\n' "$*" >&2; exit 1; }
+
+# Wahr, wenn der Befehl vorhanden ist.
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Bricht mit dem Aufruf-Hinweis ab.
+usage() { fail "Usage: scintilla-power status | set power-saver|balanced|performance|gaming | reboot-windows"; }
+
+# Bricht ab, wenn der Befehl nicht als root läuft.
+require_root() {
+  [[ "$(id -u)" == 0 ]] || fail "This needs root. Run: pkexec /usr/local/bin/scintilla-power $*"
+}
+
+# Schreibt einen Wert in eine Datei unter /sys oder /proc; meldet nur, wenn der Kernel ihn ablehnt (Datei, Wert).
+write_value() {
+  if ! printf '%s\n' "$2" 2>/dev/null >"$1"; then
+    log "Could not write '$2' to ${1#"$SYSROOT"}"
+    return 1
+  fi
+}
+
+# Merkt sich einen alten Wert, falls noch keiner gesichert ist (Name, Wert).
+save_value() {
+  [[ -e "$STATE_DIR/$1" ]] || printf '%s\n' "$2" >"$STATE_DIR/$1"
+}
+
+# Schreibt einen gesicherten Wert zurück und löscht die Sicherung (Name, Datei).
+restore_value() {
+  [[ -f "$STATE_DIR/$1" ]] || return 0
+  if [[ -e "$2" ]]; then write_value "$2" "$(<"$STATE_DIR/$1")" || true; fi
+  rm -f "$STATE_DIR/$1"
+}
+
+# Wahr, wenn der Gaming-Modus aktiv ist.
+gaming_active() { [[ -e "$GAMING_MARKER" ]]; }
+
+# Gibt das aktive Profil von power-profiles-daemon aus (leer: nicht verfügbar).
+ppd_profile() {
+  have powerprofilesctl || return 0
+  powerprofilesctl get 2>/dev/null || true
+}
+
+# Gibt den gewählten THP-Wert aus (der in eckigen Klammern).
+thp_value() { sed -nE 's/.*\[([a-z]+)\].*/\1/p' "$THP_FILE"; }
+
+# Gibt die Ordner aller PCI-Funktionen der Nvidia-Karte aus, die Laufzeit-Stromsparen kennen.
+nvidia_devices() {
+  local dir
+  for dir in "$PCI_DIR"/*; do
+    [[ -r "$dir/vendor" && -e "$dir/power/control" ]] || continue
+    [[ "$(<"$dir/vendor")" == "$NVIDIA_VENDOR" ]] || continue
+    printf '%s\n' "$dir"
+  done
+}
+
+# Gibt die Flags aus, mit denen der Scheduler läuft (Laufzeit-Drop-in, sonst /etc/default/scx).
+scx_flags() {
+  if [[ -f "$SCX_DROPIN" ]]; then
+    printf '%s' "$GAMING_SCX_FLAGS"
+  elif [[ -r "$SCX_DEFAULTS" ]]; then
+    sed -nE "s/^SCX_FLAGS=['\"]?([^'\"]*)['\"]?\$/\1/p" "$SCX_DEFAULTS" | tail -n 1
+  fi
+}
+
+# ── Schritt 1: Profil, EPP und Scheduler ─────────────────────────────────────
+
+# Setzt das Profil von power-profiles-daemon.
+set_ppd() {
+  have powerprofilesctl || fail "powerprofilesctl is missing (package power-profiles-daemon)."
+  powerprofilesctl set "$1" || fail "Could not set the power profile '$1'."
+}
+
+# Setzt die Energy Performance Preference auf allen CPUs.
+set_epp() {
+  local file failed=0
+  for file in "$CPU_DIR"/cpu[0-9]*/cpufreq/energy_performance_preference; do
+    [[ -e "$file" ]] || continue
+    printf '%s\n' "$1" 2>/dev/null >"$file" || failed=$((failed + 1))
+  done
+  ((failed == 0)) || log "Could not set EPP '$1' on $failed CPUs"
+}
+
+# Hält das Profil "performance" über eine Laufzeit-Unit; das gemerkte Profil ist danach "balanced".
+hold_performance() {
+  local i
+  systemctl stop "$HOLD_UNIT" 2>/dev/null || true
+  set_ppd balanced
+  if ! systemd-run --quiet --collect --unit="$HOLD_UNIT" --description="Scintilla gaming mode: hold the performance profile" \
+    powerprofilesctl launch -p performance -r "Scintilla gaming mode" -i scintilla-power sleep infinity; then
+    log "Could not hold the performance profile, setting it instead (it stays after a reboot)"
+    set_ppd performance
+    return
+  fi
+  # Die Unit holt sich das Profil erst nach dem Start; kurz warten, damit status danach stimmt.
+  for ((i = 0; i < HOLD_WAIT_TENTHS; i++)); do
+    [[ "$(ppd_profile)" != performance ]] || return 0
+    sleep 0.1
+  done
+  log "The performance profile is not active yet"
+}
+
+# Lädt die Units neu und startet den Scheduler neu, falls er läuft.
+restart_scx() {
+  systemctl daemon-reload
+  if systemctl is-active --quiet "$SCX_UNIT"; then
+    systemctl restart "$SCX_UNIT" || log "Could not restart $SCX_UNIT"
+  fi
+}
+
+# Legt das Laufzeit-Drop-in für den Scheduler an oder entfernt es (on|off); startet ihn nur bei einer Änderung neu.
+scx_gaming() {
+  if [[ "$1" == on ]]; then
+    if [[ -f "$SCX_DROPIN" && "$(<"$SCX_DROPIN")" == "$SCX_DROPIN_CONF" ]]; then return; fi
+    mkdir -p "$SCX_DROPIN_DIR"
+    printf '%s\n' "$SCX_DROPIN_CONF" >"$SCX_DROPIN"
+  else
+    [[ -e "$SCX_DROPIN" ]] || return 0
+    rm -f "$SCX_DROPIN"
+    rmdir "$SCX_DROPIN_DIR" 2>/dev/null || true
+  fi
+  restart_scx
+}
+
+# ── Schritt 2: Gaming-Modus ──────────────────────────────────────────────────
+
+# Schaltet den Gaming-Modus ein und sichert vorher die alten Werte.
+enter_gaming() {
+  local entry key file dir
+  mkdir -p "$STATE_DIR"
+  # Zuerst die Markierung: Bricht der Lauf ab, nimmt der nächste Moduswechsel alles zurück.
+  : >"$GAMING_MARKER"
+  for entry in "${GAMING_SYSCTLS[@]}"; do
+    key=${entry%%=*} file=$PROC_SYS_DIR/${entry%%=*}
+    if [[ ! -e "$file" ]]; then
+      log "No ${file#"$SYSROOT"}, skipping"
+      continue
+    fi
+    save_value "sysctl.${key//\//.}" "$(<"$file")"
+    write_value "$file" "${entry#*=}" || true
+  done
+  if [[ -e "$THP_FILE" ]]; then
+    save_value thp "$(thp_value)"
+    write_value "$THP_FILE" "$GAMING_THP" || true
+  fi
+  while IFS= read -r dir; do
+    [[ -n "$dir" ]] || continue
+    save_value "pci.${dir##*/}" "$(<"$dir/power/control")"
+    write_value "$dir/power/control" on || true
+  done < <(nvidia_devices)
+  scx_gaming on
+  hold_performance
+  set_epp performance
+}
+
+# Nimmt alle Änderungen des Gaming-Modus zurück.
+leave_gaming() {
+  local entry key dir
+  for entry in "${GAMING_SYSCTLS[@]}"; do
+    key=${entry%%=*}
+    restore_value "sysctl.${key//\//.}" "$PROC_SYS_DIR/$key"
+  done
+  restore_value thp "$THP_FILE"
+  while IFS= read -r dir; do
+    [[ -n "$dir" ]] || continue
+    restore_value "pci.${dir##*/}" "$dir/power/control"
+  done < <(nvidia_devices)
+  scx_gaming off
+  systemctl stop "$HOLD_UNIT" 2>/dev/null || true
+  rm -f "$GAMING_MARKER"
+  rmdir "$STATE_DIR" 2>/dev/null || true
+}
+
+# ── Schritt 3: Befehle ───────────────────────────────────────────────────────
+
+# Gibt den Zustand als key=value-Zeilen aus.
+show_status() {
+  local ppd gaming=no mode epp='' scx=none dir pm=none pm_status=none file
+  ppd=$(ppd_profile)
+  mode=${ppd:-unknown}
+  [[ " ${MODES[*]} " == *" $mode "* && "$mode" != gaming ]] || mode=unknown
+  if gaming_active; then gaming=yes mode=gaming; fi
+  file=$CPU_DIR/cpu0/cpufreq/energy_performance_preference
+  if [[ -r "$file" ]]; then epp=$(<"$file"); fi
+  if [[ -r "$SCHED_EXT_OPS" ]]; then scx=$(<"$SCHED_EXT_OPS"); fi
+  while IFS= read -r dir; do
+    [[ -n "$dir" ]] || continue
+    # Die Grafikfunktion (PCI-Klasse 0x03…) zählt; Audio und USB der Karte folgen ihr.
+    [[ "$pm" == none || "$(cat "$dir/class" 2>/dev/null)" == 0x03* ]] || continue
+    pm=$(<"$dir/power/control")
+    pm_status=$(cat "$dir/power/runtime_status" 2>/dev/null || echo unknown)
+  done < <(nvidia_devices)
+  printf '%s\n' "mode=$mode" "gaming=$gaming" "ppd=${ppd:-unknown}" "epp=${epp:-unknown}" \
+    "scx=${scx:-none}" "scx_flags=$(scx_flags)" "nvidia_pm=$pm" "nvidia_status=$pm_status"
+}
+
+# Wechselt den Modus; beim Verlassen des Gaming-Modus kommen die alten Werte zurück.
+set_mode() {
+  local epp
+  if [[ "$1" == gaming ]]; then
+    enter_gaming
+  else
+    case $1 in
+      power-saver) epp=power ;;
+      balanced) epp=balance_performance ;;
+      *) epp=performance ;;
+    esac
+    if gaming_active; then leave_gaming; fi
+    set_ppd "$1"
+    set_epp "$epp"
+  fi
+  log "Mode: $1"
+}
+
+# Startet einmalig Windows: sucht den Eintrag über sein Label und setzt ihn nur für den nächsten Start.
+reboot_windows() {
+  local entries num
+  have efibootmgr || fail "efibootmgr is missing. Nothing was changed."
+  entries=$(efibootmgr) || fail "efibootmgr could not read the boot entries. Nothing was changed."
+  num=$(sed -nE "s/^Boot([0-9A-Fa-f]{4})\*? $WINDOWS_LABEL([[:space:]].*)?\$/\1/p" <<<"$entries" | head -n 1)
+  [[ -n "$num" ]] || fail "No boot entry '$WINDOWS_LABEL' found. Not rebooting."
+  efibootmgr --bootnext "$num" >/dev/null || fail "Could not set the next boot entry. Not rebooting."
+  log "Next boot: $WINDOWS_LABEL (Boot$num), once. Rebooting."
+  systemctl reboot
+}
+
+# ── Ablauf ───────────────────────────────────────────────────────────────────
+
+case "$#:${1:-}" in
+  1:status) show_status ;;
+  2:set)
+    [[ " ${MODES[*]} " == *" $2 "* && "$2" != *" "* ]] || usage
+    require_root "set $2"
+    set_mode "$2"
+    ;;
+  1:reboot-windows)
+    require_root reboot-windows
+    reboot_windows
+    ;;
+  *) usage ;;
+esac

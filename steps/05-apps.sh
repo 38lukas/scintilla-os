@@ -1,4 +1,5 @@
 # Scintilla OS, Schritt 7: Apps und Web-Apps installieren (Bereich "apps").
+# Entfernen (Leistungsmodus-Helfer): sudo rm /usr/local/bin/scintilla-power /usr/share/polkit-1/actions/org.scintilla.power.policy
 
 [[ "${BASH_SOURCE[0]}" != "$0" ]] || { echo "This file is sourced by install.sh. Run: bash install.sh apps" >&2; exit 1; }
 
@@ -32,6 +33,27 @@ readonly ORBIT_DIR="$HOME/code/scintilla-orbit"
 readonly ORBIT_WRAPPER='#!/bin/sh
 # Scintilla OS: startet Scintilla Orbit des jeweiligen Benutzers (installiert von bash install.sh apps).
 exec "$HOME/.local/bin/scintilla-orbit" "$@"'
+
+# scintilla-power läuft über pkexec als root; die polkit-Aktion erlaubt das dem angemeldeten Benutzer ohne Passwort.
+readonly POWER_COMMAND=scintilla-power
+readonly POWER_POLICY_FILE=/usr/share/polkit-1/actions/org.scintilla.power.policy
+readonly POWER_POLICY='<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- Scintilla OS: installiert von bash install.sh apps. -->
+<policyconfig>
+  <vendor>Scintilla OS</vendor>
+  <action id="org.scintilla.power">
+    <description>Switch the power mode or reboot into Windows</description>
+    <message>Authentication is required to switch the power mode or reboot into Windows</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/scintilla-power</annotate>
+  </action>
+</policyconfig>'
 
 # Frühere App-Einträge (Befehl|Titel), die Orbit ersetzt.
 readonly OLD_SCINTILLA_LAUNCHERS=("scintilla-doctor|Scintilla Doctor" "scintilla-install|Scintilla Install" "scintilla-snapshot|Scintilla Snapshot")
@@ -100,6 +122,12 @@ install_scintilla_commands() {
   for name in "${SCINTILLA_COMMANDS[@]}"; do
     sed "s|@REPO@|$SCRIPT_DIR|" "$SCRIPT_DIR/bin/$name" | install_if_changed "$SCINTILLA_BIN_DIR/$name" 755 "$name"
   done
+}
+
+# Installiert scintilla-power (Leistungsmodus, Neustart nach Windows) samt polkit-Aktion für pkexec.
+install_power_helper() {
+  install_if_changed "$SCINTILLA_BIN_DIR/$POWER_COMMAND" 755 "$POWER_COMMAND" <"$SCRIPT_DIR/bin/$POWER_COMMAND"
+  install_if_changed "$POWER_POLICY_FILE" 644 "polkit action for $POWER_COMMAND" <<<"$POWER_POLICY"
 }
 
 # Entfernt die alten App-Einträge samt Symbol, aber nur, wenn der Eintrag von Scintilla stammt.
@@ -194,6 +222,7 @@ install_orbit() {
 install_scintilla_apps() {
   install_packages "${SCINTILLA_TOOL_PACKAGES[@]}"
   install_scintilla_commands
+  install_power_helper
   remove_old_scintilla_launchers
   install_orbit
 }
